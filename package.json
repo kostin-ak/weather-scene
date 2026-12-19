@@ -1,0 +1,29 @@
+{
+  "name": "weather-scene",
+  "private": true,
+  "license": "MIT",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Процедурный погодный виджет для рабочего стола: Rainmeter + WebView2 + WebGL2",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && node scripts/ensure-bom.mjs",
+    "build:only": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "bom": "node scripts/ensure-bom.mjs",
+    "link": "powershell -ExecutionPolicy Bypass -File scripts/link-skin.ps1",
+    "deploy": "powershell -ExecutionPolicy Bypass -File scripts/deploy.ps1",
+    "package": "powershell -ExecutionPolicy Bypass -File scripts/package.ps1",
+    "test:widget": "node scripts/check-widget.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.5",
+    "vitest": "^5.0.5"
+  }
+}

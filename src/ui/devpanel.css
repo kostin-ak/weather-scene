@@ -1,0 +1,193 @@
+/* Dev-панель. Не часть виджета, существует только при ?dev=1 или Ctrl+Shift+W.
+   Поэтому стили максимально утилитарные: это инструмент, а не интерфейс. */
+
+#dev {
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+.dp {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  background: rgba(10, 14, 22, 0.93);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  color: #dfe8f5;
+  font-size: 11px;
+  overflow: hidden;
+  backdrop-filter: blur(6px);
+  pointer-events: auto;
+}
+
+.dp-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 9px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  font-size: 9.5px;
+  color: rgba(223, 232, 245, 0.7);
+  flex: 0 0 auto;
+}
+
+.dp-head .dp-spacer { flex: 1 1 auto; }
+
+.dp-tabs {
+  display: flex;
+  gap: 3px;
+  padding: 6px 8px 0;
+  flex: 0 0 auto;
+}
+
+.dp-tab {
+  padding: 3px 8px;
+  border-radius: 6px 6px 0 0;
+  background: rgba(255, 255, 255, 0.06);
+  cursor: pointer;
+  font-size: 10px;
+  border: none;
+  color: rgba(223, 232, 245, 0.65);
+}
+
+.dp-tab.is-active {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+.dp-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 8px 9px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.dp-row {
+  display: grid;
+  grid-template-columns: 84px 1fr 42px;
+  align-items: center;
+  gap: 6px;
+}
+
+.dp-row label {
+  color: rgba(223, 232, 245, 0.62);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dp-row output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: #9fd0ff;
+  font-size: 10px;
+}
+
+.dp-row input[type="range"] {
+  width: 100%;
+  height: 14px;
+  margin: 0;
+  accent-color: #5aa9ff;
+}
+
+/* Переопределённый параметр подсвечен: иначе непонятно, что именно
+   сейчас оторвано от данных и держится вручную. */
+.dp-row.is-over label { color: #ffd28a; }
+.dp-row.is-over output { color: #ffd28a; }
+
+.dp-row .dp-reset {
+  grid-column: 1 / -1;
+  display: none;
+}
+
+.dp-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 0;
+}
+
+.dp-btn {
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: #dfe8f5;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.dp-btn:hover { background: rgba(255, 255, 255, 0.18); }
+.dp-btn.is-on {
+  background: rgba(90, 169, 255, 0.35);
+  border-color: rgba(140, 200, 255, 0.6);
+}
+
+.dp-select {
+  width: 100%;
+  padding: 3px 5px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: #dfe8f5;
+  font: inherit;
+  font-size: 10.5px;
+}
+
+.dp-select option { color: #10141c; }
+
+.dp-stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 2px 8px;
+  padding: 6px 9px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  color: rgba(223, 232, 245, 0.75);
+  flex: 0 0 auto;
+}
+
+.dp-stats b { color: #9fd0ff; font-weight: 600; }
+
+.dp-url {
+  padding: 5px 9px 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  flex: 0 0 auto;
+}
+
+.dp-url input {
+  width: 100%;
+  padding: 3px 5px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(0, 0, 0, 0.35);
+  color: #b8d4f0;
+  font-family: Consolas, monospace;
+  font-size: 9px;
+}
+
+.dp-sep {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.1);
+  margin: 5px 0 3px;
+}
+
+.dp-title {
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: rgba(223, 232, 245, 0.45);
+  margin-top: 3px;
+}

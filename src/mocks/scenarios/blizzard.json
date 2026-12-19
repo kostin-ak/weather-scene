@@ -1,0 +1,38 @@
+{
+  "id": "blizzard",
+  "label": "Метель",
+  "description": "−14 °C, снег 6 мм водного эквивалента, ветер 22 м/с с порывами до 30, видимость 200 м. Экстремум сразу по четырём параметрам: максимальная плотность снега, максимальный снос, почти полная дымка, сильный мороз.",
+  "seed": 107,
+  "solarHour": 13,
+  "diurnalAmplitudeC": 2,
+  "overrides": {
+    "solarElevation": 6,
+    "solarAzimuth": 190
+  },
+  "current": {
+    "tempC": -14,
+    "feelsLikeC": -26,
+    "dewPointC": -16.5,
+    "humidity": 0.86,
+    "pressureHpa": 982,
+    "windMs": 22,
+    "windDirDeg": 315,
+    "gustMs": 30,
+    "visibilityM": 200,
+    "uvIndex": 0.4,
+    "shortwaveWm2": 60,
+    "cape": 0,
+    "snowDepthM": 0.42,
+    "freezingLevelM": 0,
+    "cloudLow": 1,
+    "cloudMid": 1,
+    "cloudHigh": 1,
+    "cloudTotal": 1,
+    "precipMmH": 6,
+    "rainMmH": 0,
+    "snowCmH": 4.2,
+    "precipProb": 0.95,
+    "snowMix": 1,
+    "code": 75
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "id": "heat-haze",
+  "label": "Экстремальная жара",
+  "description": "+41 °C при влажности 14%. Проверяет верхний предел температурного грейда (янтарный сдвиг и выцветание) и тепловое марево — displacement у нижней части кадра.",
+  "seed": 109,
+  "solarHour": 12,
+  "diurnalAmplitudeC": 13,
+  "overrides": {
+    "solarElevation": 55,
+    "solarAzimuth": 178
+  },
+  "current": {
+    "tempC": 41,
+    "feelsLikeC": 43,
+    "dewPointC": 6,
+    "humidity": 0.14,
+    "pressureHpa": 1006,
+    "windMs": 3.2,
+    "windDirDeg": 160,
+    "gustMs": 6.5,
+    "visibilityM": 26000,
+    "uvIndex": 11,
+    "shortwaveWm2": 1010,
+    "cape": 60,
+    "snowDepthM": null,
+    "freezingLevelM": 5100,
+    "cloudLow": 0,
+    "cloudMid": 0,
+    "cloudHigh": 0.06,
+    "cloudTotal": 0.03,
+    "precipMmH": 0,
+    "precipProb": 0,
+    "snowMix": 0,
+    "code": 0
+  }
+}

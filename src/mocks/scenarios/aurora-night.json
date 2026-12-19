@@ -1,0 +1,40 @@
+{
+  "id": "aurora-night",
+  "label": "Тёмная ясная ночь",
+  "description": "Максимально тёмное небо: солнце ниже −20°, луна под горизонтом, ноль облаков. Дает starVisibility ≈ 1 — эталон для звёздного поля. Само полярное сияние в v1 не рендерится (нужен Kp-индекс из отдельного источника), но сценарий готов к нему.",
+  "seed": 112,
+  "solarHour": 1,
+  "diurnalAmplitudeC": 5,
+  "overrides": {
+    "solarElevation": -22,
+    "solarAzimuth": 0,
+    "moonElevation": -18,
+    "moonAzimuth": 30,
+    "moonIllum": 0.06,
+    "moonPhase": 0.02
+  },
+  "current": {
+    "tempC": -18,
+    "feelsLikeC": -23,
+    "dewPointC": -22,
+    "humidity": 0.72,
+    "pressureHpa": 1028,
+    "windMs": 2.1,
+    "windDirDeg": 95,
+    "gustMs": 3.6,
+    "visibilityM": 45000,
+    "uvIndex": 0,
+    "shortwaveWm2": 0,
+    "cape": 0,
+    "snowDepthM": 0.24,
+    "freezingLevelM": 0,
+    "cloudLow": 0,
+    "cloudMid": 0,
+    "cloudHigh": 0,
+    "cloudTotal": 0,
+    "precipMmH": 0,
+    "precipProb": 0,
+    "snowMix": 0,
+    "code": 0
+  }
+}

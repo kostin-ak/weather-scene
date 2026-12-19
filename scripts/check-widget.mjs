@@ -1,0 +1,198 @@
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright-core'
+import { preview } from 'vite'
+import { mkdir, readFile } from 'node:fs/promises'
+
+const server = await preview({ preview: { host: '127.0.0.1', port: 4188, open: false } })
+const url = server.resolvedUrls.local[0]
+const channel = process.env.BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : 'chrome')
+const browser = await chromium.launch({ channel }).catch((error) => {
+  server.httpServer.close()
+  throw error
+})
+const errors = []
+const page = await browser.newPage({ viewport: { width: 480, height: 720 } })
+page.setDefaultTimeout(5500)
+page.on('pageerror', (error) => errors.push(error.message))
+const visible = async (selector) => page.locator(selector).waitFor({ state: 'visible' })
+const snap = async (name) => {
+  if (!process.env.WEATHER_SHOTS) return
+  await mkdir(process.env.WEATHER_SHOTS, { recursive: true })
+  await page.locator('#widget').screenshot({ path: process.env.WEATHER_SHOTS + '/' + name + '.png' })
+}
+const ready = async () => {
+  await visible('.w-root:not(.loading) .w-cond')
+  assert.equal(await page.locator('.dp').isVisible(), false)
+  assert.equal(await page.locator('.w-hour').count(), 6)
+}
+try {
+  await page.goto(url + '?source=mock&scenario=frost-clear-night')
+  await ready()
+  await page.click('.w-gallery')
+  await page.click('[data-theme-id=newyear]')
+  await page.click('.w-house')
+  await visible('.lit .light-map')
+  const measure = async (enabled) => {
+    await page.locator('.light-map').evaluate((el, on) => {
+      el.hidden = !on
+    }, enabled)
+    await page.waitForTimeout(2450)
+    const probe = await page.evaluate(() => window.__wsProbe())
+    assert.match(probe, /probe ok/)
+    assert.match(probe, /gapBelow=0/)
+    console.log('light', enabled, probe)
+  }
+  await measure(false)
+  await measure(true)
+  await snap('night')
+  await page.click('.w-hour:nth-child(2)')
+  await visible('.w-period-detail')
+  await snap('hour-detail')
+  await page.keyboard.press('Escape')
+  await page.locator('.w-period-detail').waitFor({ state: 'hidden' })
+  for (const id of [
+    'earth-day',
+    'may-day',
+    'space',
+    'moon',
+    'country',
+    'spring',
+    'christmas',
+    'school',
+    'halloween',
+    'victory',
+    'hearts',
+    'plain',
+    'newyear',
+  ]) {
+    await page.click('.w-gallery')
+    await page.click('[data-theme-id=' + id + ']')
+    await visible('.w-root[data-theme=' + id + ']')
+    await snap('theme-' + id)
+    if (['space', 'moon', 'earth-day', 'may-day'].includes(id)) {
+      await visible('.celebrate .' + id)
+      assert.equal(await page.locator('.celebrate > :not(defs):visible').count(), 1)
+      assert.ok(
+        await page
+          .locator('.celebrate defs')
+          .evaluateAll(
+            (nodes) => nodes.length > 0 && nodes.every((el) => getComputedStyle(el).display !== 'none'),
+          ),
+      )
+    }
+    if (id === 'moon') {
+      await visible('[data-theme=moon] .moon')
+      assert.equal(await page.locator('.w-house').isVisible(), false)
+    }
+  }
+  await page.click('.w-pages button:last-child')
+  assert.equal(await page.locator('.is-now').count(), 0)
+  await page.click('.by-day')
+  assert.equal(await page.locator('.w-daily-row').count(), 7)
+  await snap('week')
+  await page.click('.w-daily-row:nth-child(2)')
+  await visible('.w-period-detail')
+  await snap('day-detail')
+  await page.click('.w-period-detail button')
+  await page.click('.by-hour')
+  await page.click('.w-gallery')
+  const scenes = await page
+    .locator('[data-scene]')
+    .evaluateAll((items) => items.map((i) => i.dataset.scene))
+  assert.ok(scenes.length >= 28)
+  await snap('gallery')
+  await page.fill('.scene-search input', 'метель')
+  assert.equal(await page.locator('[data-scene]:visible').count(), 1)
+  await page.fill('.scene-search input', '')
+  for (const id of scenes) {
+    await page.click('[data-scene="' + id + '"]')
+    await ready()
+    await page.waitForTimeout(110)
+    await visible('.w-return')
+    const probe = await page.evaluate(() => window.__wsProbe())
+    assert.match(probe, /probe ok/)
+    assert.doesNotMatch(probe, /NaN|ALLOCERR/)
+    if (id.startsWith('wmo-'))
+      assert.ok(probe.includes('code=' + Number(id.slice(4)) + ' '), id + ' ' + probe)
+    if (id === 'blizzard' || id === 'clear-noon-summer') {
+      assert.equal(await page.locator('.w-root.icy-shore').count(), id === 'blizzard' ? 1 : 0)
+    }
+    if (id === 'blizzard') {
+      await measure(false)
+      await measure(true)
+    }
+    await snap(id)
+    if (id !== scenes.at(-1)) await page.click('.w-gallery')
+  }
+  await page.click('.w-return')
+  await ready()
+  assert.equal(await page.locator('.w-return').isVisible(), false)
+  await page.click('.w-settings')
+  await visible('.sp.is-open')
+  await snap('settings')
+  await page.keyboard.press('Escape')
+  await page.locator('.sp').waitFor({ state: 'hidden' })
+  await page.click('.w-settings')
+  await page.fill('[data-f=locationName]', 'Тест города')
+  await page.selectOption('[data-f=mockScenario]', 'blizzard')
+  await page.click('[data-act=save]')
+  await ready()
+  await page.goto(url)
+  await ready()
+  assert.equal(await page.textContent('.w-loc'), 'Тест города')
+  assert.equal(await page.textContent('.w-cond'), 'Сильный снег')
+  await page.setViewportSize({ width: 320, height: 540 })
+  await snap('small')
+  await page.route('**/api.open-meteo.com/**', (route) => route.abort())
+  await page.goto(url + '?source=openmeteo')
+  await visible('.w-status button')
+  await page.unroute('**/api.open-meteo.com/**')
+  const history = JSON.parse(await readFile('tests/fixtures/openmeteo-demo.json', 'utf8'))
+  const end = Math.floor(history.current.time / 3600) * 3600
+  const past = Array.from({ length: 168 }, (_, i) => end - (167 - i) * 3600)
+  const times = history.hourly.time
+  for (const [key, series] of Object.entries(history.hourly)) {
+    const values = past.map((t, i) =>
+      key === 'time'
+        ? t
+        : key === 'temperature_2m'
+          ? [-15, -21, -17, -12, -8, -3, 1][Math.floor(i / 24)]
+          : null,
+    )
+    history.hourly[key] = [...values, ...series.filter((_, i) => times[i] > end)]
+  }
+  history.current.temperature_2m = 1
+  await page.route('**/api.open-meteo.com/**', (route) =>
+    route.fulfill({
+      json: history,
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*' },
+    }),
+  )
+  await page.click('.w-status button')
+  await visible('.w-root:not(.loading)')
+  assert.equal(await page.textContent('.w-source span'), 'Open-Meteo')
+  await page.setViewportSize({width:380,height:620})
+  await page.click('.w-lake')
+  await visible('.lake-detail')
+  assert.equal(await page.locator('.lake-days > div').count(), 7)
+  assert.match(await page.textContent('.lake-detail small'), /168 из 168/)
+  await snap('lake')
+  await page.keyboard.press('Escape')
+  await page.locator('.lake-detail').waitFor({ state: 'hidden' })
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+      return type === 'webgl2' ? null : getContext.call(this, type, ...args)
+    }
+  })
+  await page.goto(url + '?scenario=frost-clear-night')
+  await ready()
+  await visible('#widget[data-fallback=night]')
+  await snap('fallback')
+  assert.deepEqual(errors, [])
+  console.log('OK', scenes.length, 'scenes, forecast, gallery, persistence, retry, WebGL fallback')
+} finally {
+  await browser.close()
+  server.httpServer.close()
+}

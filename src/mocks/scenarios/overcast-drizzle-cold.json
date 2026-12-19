@@ -1,0 +1,36 @@
+{
+  "id": "overcast-drizzle-cold",
+  "label": "Пасмурно, холодная морось",
+  "description": "Сплошная низкая облачность, морось, точка росы почти равна температуре — на стекле конденсат. Проверяет desaturation неба и condensationFilm.",
+  "seed": 103,
+  "solarHour": 13,
+  "diurnalAmplitudeC": 2.5,
+  "overrides": {
+    "solarElevation": 18,
+    "solarAzimuth": 200
+  },
+  "current": {
+    "tempC": 4,
+    "feelsLikeC": 1,
+    "dewPointC": 3.4,
+    "humidity": 0.95,
+    "pressureHpa": 1002,
+    "windMs": 4.6,
+    "windDirDeg": 285,
+    "gustMs": 8.2,
+    "visibilityM": 3200,
+    "uvIndex": 0.6,
+    "shortwaveWm2": 95,
+    "cape": 0,
+    "snowDepthM": null,
+    "freezingLevelM": 900,
+    "cloudLow": 0.96,
+    "cloudMid": 0.88,
+    "cloudHigh": 0.7,
+    "cloudTotal": 0.99,
+    "precipMmH": 0.42,
+    "precipProb": 0.7,
+    "snowMix": 0,
+    "code": 51
+  }
+}

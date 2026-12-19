@@ -1,0 +1,41 @@
+{
+  "id": "thunderstorm-night",
+  "label": "Ночная гроза с градом",
+  "description": "CAPE 2400 ночью. Проверяет стохастику молний, многоимпульсную огибающую вспышки и подсветку облаков изнутри. Ночью вспышка читается лучше всего.",
+  "seed": 105,
+  "solarHour": 22.5,
+  "diurnalAmplitudeC": 3.5,
+  "overrides": {
+    "solarElevation": -12,
+    "solarAzimuth": 0,
+    "moonElevation": 25,
+    "moonAzimuth": 110,
+    "moonIllum": 0.35,
+    "moonPhase": 0.38
+  },
+  "current": {
+    "tempC": 19,
+    "feelsLikeC": 19,
+    "dewPointC": 18.4,
+    "humidity": 0.96,
+    "pressureHpa": 988,
+    "windMs": 14,
+    "windDirDeg": 230,
+    "gustMs": 27,
+    "visibilityM": 2400,
+    "uvIndex": 0,
+    "shortwaveWm2": 0,
+    "cape": 2400,
+    "snowDepthM": null,
+    "freezingLevelM": 3300,
+    "cloudLow": 1,
+    "cloudMid": 1,
+    "cloudHigh": 0.92,
+    "cloudTotal": 1,
+    "precipMmH": 22,
+    "rainMmH": 22,
+    "precipProb": 0.98,
+    "snowMix": 0,
+    "code": 96
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "id": "clear-noon-summer",
+  "label": "Ясно, летний полдень",
+  "description": "Пик жары, чистое небо, максимум bloom и UV. Проверяет верхнюю границу температурного грейда и отсутствие осадков.",
+  "seed": 101,
+  "solarHour": 12,
+  "diurnalAmplitudeC": 9,
+  "overrides": {
+    "solarElevation": 62,
+    "solarAzimuth": 185
+  },
+  "current": {
+    "tempC": 34,
+    "feelsLikeC": 36,
+    "humidity": 0.26,
+    "pressureHpa": 1014,
+    "windMs": 2.4,
+    "windDirDeg": 210,
+    "gustMs": 4.1,
+    "visibilityM": 42000,
+    "uvIndex": 9.2,
+    "shortwaveWm2": 940,
+    "cape": 120,
+    "snowDepthM": null,
+    "freezingLevelM": 4300,
+    "cloudLow": 0,
+    "cloudMid": 0,
+    "cloudHigh": 0.03,
+    "cloudTotal": 0.02,
+    "precipMmH": 0,
+    "precipProb": 0,
+    "snowMix": 0,
+    "code": 0
+  }
+}

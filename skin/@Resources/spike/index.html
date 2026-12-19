@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weather Scene — Platform Spike</title>
+<style>
+  /* Прозрачность окна проверяется именно здесь: html и body без фона. */
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    height: 100%;
+    overflow: hidden;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    color: #eaf2ff;
+    user-select: none;
+  }
+
+  .card {
+    position: absolute;
+    inset: 0;
+    box-sizing: border-box;
+    padding: 10px 12px 12px;
+    background: linear-gradient(160deg, #16305c 0%, #1d4a7a 45%, #2b6f9e 100%);
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  /* app-region: drag — проверка перетаскивания скина из HTML */
+  .titlebar {
+    app-region: drag;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: rgba(234, 242, 255, 0.75);
+    padding-bottom: 4px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+    cursor: move;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 96px 1fr;
+    gap: 8px;
+    font-size: 11px;
+    line-height: 1.3;
+    align-items: baseline;
+  }
+
+  .k { color: rgba(234, 242, 255, 0.58); }
+  .v { font-variant-numeric: tabular-nums; word-break: break-all; }
+
+  .ok   { color: #7dffa8; }
+  .fail { color: #ff8f8f; }
+  .wait { color: #ffd98f; }
+
+  .fps {
+    font-size: 24px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+
+  .hint {
+    margin-top: auto;
+    font-size: 10px;
+    line-height: 1.4;
+    color: rgba(234, 242, 255, 0.55);
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    padding-top: 5px;
+  }
+
+  button {
+    app-region: no-drag;
+    font: inherit;
+    font-size: 10.5px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    background: rgba(255, 255, 255, 0.14);
+    color: #eaf2ff;
+    cursor: pointer;
+  }
+  button:hover { background: rgba(255, 255, 255, 0.26); }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="titlebar">Platform Spike · тяни здесь</div>
+
+  <div class="row">
+    <span class="k">FPS / кадры</span>
+    <span class="v"><span class="fps" id="fps">–</span> <span id="frames">(0)</span></span>
+  </div>
+
+  <div class="row">
+    <span class="k">фокус</span>
+    <span class="v" id="focus">–</span>
+  </div>
+
+  <div class="row">
+    <span class="k">origin</span>
+    <span class="v" id="origin">–</span>
+  </div>
+
+  <div class="row">
+    <span class="k">secure ctx</span>
+    <span class="v" id="secure">–</span>
+  </div>
+
+  <div class="row">
+    <span class="k">WebGL2</span>
+    <span class="v" id="webgl">–</span>
+  </div>
+
+  <div class="row">
+    <span class="k">renderer</span>
+    <span class="v" id="renderer">–</span>
+  </div>
+
+  <div class="row">
+    <span class="k">RainmeterAPI</span>
+    <span class="v" id="rmapi">–</span>
+  </div>
+
+  <div class="row">
+    <span class="k">GetVariable</span>
+    <span class="v" id="rmvar">–</span>
+  </div>
+
+  <div class="row">
+    <span class="k">Bang → лог</span>
+    <span class="v"><button id="btnBang">проверить</button> <span id="rmbang"></span></span>
+  </div>
+
+  <div class="row">
+    <span class="k">Open-Meteo</span>
+    <span class="v"><button id="btnFetch">fetch</button> <span id="fetch">–</span></span>
+  </div>
+
+  <div class="row">
+    <span class="k">OnUpdate</span>
+    <span class="v" id="onupdate">–</span>
+  </div>
+
+  <div class="hint">
+    Все проверки дублируются в Rainmeter.log через !Log.
+    Тест троттлинга: fps пишется в лог каждые 2 секунды — видно, падал ли он,
+    пока окно не в фокусе.
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function mark(el, ok, text) {
+    el.textContent = text;
+    el.className = 'v ' + (ok === null ? 'wait' : (ok ? 'ok' : 'fail'));
+  }
+
+  /* ---- Канал самоотчёта в Rainmeter.log ----
+     Позволяет проверять результат программно, с диска, не глядя на экран.
+     Кавычки вырезаются, чтобы не сломать синтаксис банга !Log "...". */
+  var hasApi = (typeof window.RainmeterAPI !== 'undefined');
+
+  function report(tag, text) {
+    var safe = String(text).replace(/["\r\n]/g, "'");
+    if (hasApi) {
+      try {
+        window.RainmeterAPI.Bang('!Log "SPIKE ' + tag + ': ' + safe + '"');
+      } catch (e) { /* вне Rainmeter некуда писать */ }
+    }
+    if (typeof console !== 'undefined') console.log('[SPIKE ' + tag + '] ' + safe);
+  }
+
+  /* ---- 1. Счётчик кадров: rAF жив и не троттлится ---- */
+  var totalFrames = 0;
+  var windowFrames = 0;
+  var windowStart = performance.now();
+  var fpsEl = $('fps'), framesEl = $('frames');
+  var reportCount = 0;
+  var MAX_REPORTS = 20; // ~40 секунд наблюдений
+
+  function tick(now) {
+    totalFrames++;
+    windowFrames++;
+    var dt = now - windowStart;
+    if (dt >= 500) {
+      var fps = Math.round((windowFrames / dt) * 1000);
+      fpsEl.textContent = fps;
+      framesEl.textContent = '(' + totalFrames + ')';
+      windowFrames = 0;
+      windowStart = now;
+
+      if (dt >= 2000 - 500 && reportCount < MAX_REPORTS) {
+        // пишем в лог примерно раз в 2 секунды
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  // Отдельный интервал для записи fps в лог: не зависит от частоты rAF,
+  // поэтому если rAF задушат, интервал всё равно сообщит падение.
+  setInterval(function () {
+    if (reportCount >= MAX_REPORTS) return;
+    var now = performance.now();
+    var dt = now - windowStart;
+    var fps = dt > 0 ? Math.round((windowFrames / dt) * 1000) : 0;
+    reportCount++;
+    report('FPS#' + reportCount,
+      'fps=' + fps + ' total=' + totalFrames +
+      ' vis=' + document.visibilityState +
+      ' focus=' + (document.hasFocus() ? 1 : 0));
+  }, 2000);
+
+  /* ---- 2. Видимость/фокус ---- */
+  function updateFocus() {
+    mark($('focus'), null,
+      'visibility=' + document.visibilityState + ', hasFocus=' + document.hasFocus());
+  }
+  updateFocus();
+  document.addEventListener('visibilitychange', function () {
+    updateFocus();
+    report('VIS', 'visibility=' + document.visibilityState);
+  });
+  window.addEventListener('focus', function () { updateFocus(); report('FOCUS', 'gained'); });
+  window.addEventListener('blur', function () { updateFocus(); report('FOCUS', 'lost'); });
+
+  /* ---- 3. Контекст страницы: virtual host и secure context ---- */
+  mark($('origin'), null, location.origin);
+  $('origin').className = 'v ' + (location.origin.indexOf('file:') === 0 ? 'fail' : 'ok');
+  mark($('secure'), window.isSecureContext === true, window.isSecureContext ? 'да' : 'НЕТ');
+  report('ORIGIN', location.origin + ' secure=' + (window.isSecureContext ? 1 : 0));
+
+  /* ---- 4. WebGL2 и реальный рендерер ---- */
+  try {
+    var c = document.createElement('canvas');
+    c.width = 64; c.height = 64;
+    var gl = c.getContext('webgl2');
+    if (!gl) {
+      mark($('webgl'), false, 'недоступен');
+      mark($('renderer'), false, '–');
+      report('WEBGL2', 'UNAVAILABLE');
+    } else {
+      mark($('webgl'), true, 'доступен');
+      var dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      var name = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+      mark($('renderer'), true, String(name));
+      report('WEBGL2', 'OK renderer=' + name);
+
+      // Реально ли работает конвейер, а не только создаётся контекст.
+      gl.clearColor(0.2, 0.4, 0.8, 1.0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.finish();
+      report('WEBGL2_DRAW', 'clear+finish ok, error=' + gl.getError());
+
+      var loseCtx = gl.getExtension('WEBGL_lose_context');
+      if (loseCtx) loseCtx.loseContext();
+    }
+  } catch (e) {
+    mark($('webgl'), false, 'ошибка: ' + e.message);
+    report('WEBGL2', 'EXCEPTION ' + e.message);
+  }
+
+  /* ---- 5. Мост RainmeterAPI ---- */
+  mark($('rmapi'), hasApi, hasApi ? 'присутствует' : 'ОТСУТСТВУЕТ (режим браузера)');
+  report('RMAPI', hasApi ? 'present' : 'ABSENT');
+
+  if (hasApi) {
+    window.OnInitialize = function () {
+      mark($('onupdate'), true, 'OnInitialize вызван');
+      report('HOOK', 'OnInitialize');
+    };
+    var updates = 0;
+    window.OnUpdate = function () {
+      updates++;
+      if (updates <= 3 || updates % 20 === 0) {
+        $('onupdate').textContent = 'OnUpdate × ' + updates;
+        $('onupdate').className = 'v ok';
+        report('HOOK', 'OnUpdate x' + updates);
+      }
+    };
+
+    Promise.resolve()
+      .then(function () { return window.RainmeterAPI.GetVariable('SpikeProbe'); })
+      .then(function (v) {
+        mark($('rmvar'), true, 'SpikeProbe = "' + v + '"');
+        report('GETVAR', 'SpikeProbe=' + v);
+      })
+      .catch(function (e) {
+        mark($('rmvar'), false, 'ошибка: ' + e.message);
+        report('GETVAR', 'ERROR ' + e.message);
+      });
+
+    $('btnBang').addEventListener('click', function () {
+      Promise.resolve()
+        .then(function () { return window.RainmeterAPI.Bang('!Log "SPIKE: bang from click ok"'); })
+        .then(function () { mark($('rmbang'), true, 'отправлен'); })
+        .catch(function (e) { mark($('rmbang'), false, 'ошибка: ' + e.message); });
+    });
+  } else {
+    mark($('rmvar'), null, 'н/д в браузере');
+    mark($('rmbang'), null, 'н/д в браузере');
+    $('btnBang').disabled = true;
+  }
+
+  /* ---- 6. Прямой fetch к Open-Meteo: CORS + secure context + сеть ---- */
+  var URL_OM = 'https://api.open-meteo.com/v1/forecast'
+    + '?latitude=50&longitude=0&timezone=auto'
+    + '&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,'
+    + 'weather_code,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,'
+    + 'visibility,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl,'
+    + 'dew_point_2m,uv_index,cape,is_day'
+    + '&hourly=temperature_2m,precipitation,cloud_cover,visibility'
+    + '&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,moon_phase'
+    + '&forecast_days=2&wind_speed_unit=ms';
+
+  function doFetch() {
+    var el = $('fetch');
+    mark(el, null, 'запрос…');
+    var t0 = performance.now();
+    fetch(URL_OM)
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (j) {
+        var ms = Math.round(performance.now() - t0);
+        var cur = j.current || {};
+        var hourly = (j.hourly || {}).time || [];
+        var daily = (j.daily || {}).time || [];
+        var hasLayers = (cur.cloud_cover_low !== undefined && cur.cloud_cover_mid !== undefined
+                         && cur.cloud_cover_high !== undefined);
+        var txt = 'OK ' + ms + 'мс · ' + cur.temperature_2m + '°C · code ' + cur.weather_code
+                + ' · облака ' + cur.cloud_cover + '%'
+                + ' · low/mid/high: ' + (hasLayers ? 'есть' : 'НЕТ')
+                + ' · cape ' + cur.cape + ' · vis ' + cur.visibility
+                + ' · hourly ' + hourly.length + ' · daily ' + daily.length;
+        mark(el, true, txt);
+        report('FETCH', ms + 'ms temp=' + cur.temperature_2m + ' code=' + cur.weather_code
+          + ' cloud=' + cur.cloud_cover + ' layers=' + (hasLayers ? 1 : 0)
+          + ' cape=' + cur.cape + ' vis=' + cur.visibility
+          + ' hourly=' + hourly.length + ' daily=' + daily.length
+          + ' moonphase=' + ((j.daily || {}).moon_phase || []).join('/'));
+      })
+      .catch(function (e) {
+        mark(el, false, 'ОШИБКА: ' + e.message + ' (CORS или сеть)');
+        report('FETCH', 'ERROR ' + e.name + ' ' + e.message);
+      });
+  }
+  $('btnFetch').addEventListener('click', doFetch);
+  doFetch();
+
+  report('BOOT', 'spike page loaded, api=' + (hasApi ? 1 : 0));
+})();
+</script>
+</body>
+</html>

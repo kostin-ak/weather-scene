@@ -1,0 +1,36 @@
+{
+  "id": "fog-valley",
+  "label": "Густой туман",
+  "description": "Видимость 60 м при влажности 99%. Экстремум fogNorm: дальний силуэт должен почти полностью раствориться, а небо — слиться с горизонтом. Также даёт максимальный condensationFilm на стекле.",
+  "seed": 110,
+  "solarHour": 8,
+  "diurnalAmplitudeC": 2,
+  "overrides": {
+    "solarElevation": 9,
+    "solarAzimuth": 130
+  },
+  "current": {
+    "tempC": 8,
+    "feelsLikeC": 7,
+    "dewPointC": 7.9,
+    "humidity": 0.99,
+    "pressureHpa": 1024,
+    "windMs": 0.9,
+    "windDirDeg": 40,
+    "gustMs": 1.6,
+    "visibilityM": 60,
+    "uvIndex": 0.4,
+    "shortwaveWm2": 120,
+    "cape": 0,
+    "snowDepthM": null,
+    "freezingLevelM": 1700,
+    "cloudLow": 0.72,
+    "cloudMid": 0.12,
+    "cloudHigh": 0,
+    "cloudTotal": 0.74,
+    "precipMmH": 0,
+    "precipProb": 0.05,
+    "snowMix": 0,
+    "code": 45
+  }
+}

@@ -1,0 +1,135 @@
+.w-panel .w-hourly > .w-hour {
+  display: flex;
+  justify-content: flex-start;
+  gap: 5px;
+  padding: 6px 0;
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.w-panel .w-hourly > .w-hour.is-now {
+  color: #c8e8ff;
+  background-color: #84c7ff21;
+}
+
+.w-panel .w-hourly:has(.w-hour-p:not(:empty)) > .w-hour {
+  gap: 1px;
+  padding: 3px 0;
+}
+
+.w-panel .w-daily > .w-daily-row {
+  display: grid;
+  justify-content: stretch;
+  gap: 0;
+  min-height: 25px;
+  padding: 0 4px;
+  text-align: left;
+}
+
+.w-panel :is(.w-hour, .w-daily-row)[aria-expanded='true'] {
+  background-color: #84c7ff35;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.w-period-detail {
+  position: absolute;
+  z-index: 2;
+  inset-inline: 19px;
+  bottom: 100%;
+  display: grid;
+  gap: 9px;
+  padding: 11px 12px 12px;
+  border: 1px solid #87bcff6b;
+  border-radius: 13px;
+  background: #122940;
+  box-shadow: 0 9px 28px #05101e90;
+}
+
+.w-period-detail header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.w-period-detail h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.w-period-detail h2::first-letter {
+  text-transform: uppercase;
+}
+
+.w-period-detail p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.w-period-detail header > button {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  background-color: #8bc9ff14;
+}
+
+.w-period-detail dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 10px;
+  margin: 0;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+
+.w-period-detail dt {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.w-period-detail dd {
+  margin: 2px 0 0;
+  color: #f1f8ff;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+@media (max-width: 355px) {
+  .w-period-detail {
+    inset-inline: 12px;
+  }
+  .w-panel .w-hourly > .w-hour {
+    font-size: 11px;
+  }
+}
+
+@media (max-height: 585px) {
+  .w-period-detail {
+    gap: 6px;
+    padding-block: 8px;
+  }
+  .w-period-detail dl {
+    row-gap: 5px;
+    padding-top: 6px;
+  }
+}
+.w-root:has(.w-period-detail:not([hidden])) :is(.w-feels, .w-house) {
+  display: none;
+}
+.w-root:has(.w-period-detail:not([hidden])) .w-temp {
+  display: inline-flex;
+  margin: 6px 6px 0 0;
+  font-size: 32px;
+}
+.w-root:has(.w-period-detail:not([hidden])) .w-cond {
+  display: inline;
+  font-size: 14px;
+}
+@media (max-height: 585px) {
+  .w-root:has(.w-period-detail:not([hidden])) .w-main {
+    display: none;
+  }
+}

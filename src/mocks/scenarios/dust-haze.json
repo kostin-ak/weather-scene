@@ -1,0 +1,36 @@
+{
+  "id": "dust-haze",
+  "label": "Пыльная мгла",
+  "description": "Видимость 400 м при жаре и низкой влажности. Тестирует случай, когда дымка вызвана не влажностью, а взвесью: fogNorm высокий, но condensationFilm почти нулевой. Тёплый коричневый оттенок получается от температурного грейда, а не от отдельного эффекта.",
+  "seed": 111,
+  "solarHour": 14,
+  "diurnalAmplitudeC": 8,
+  "overrides": {
+    "solarElevation": 38,
+    "solarAzimuth": 205
+  },
+  "current": {
+    "tempC": 29,
+    "feelsLikeC": 30,
+    "dewPointC": 2,
+    "humidity": 0.18,
+    "pressureHpa": 1009,
+    "windMs": 9.4,
+    "windDirDeg": 145,
+    "gustMs": 15,
+    "visibilityM": 400,
+    "uvIndex": 3.2,
+    "shortwaveWm2": 420,
+    "cape": 30,
+    "snowDepthM": null,
+    "freezingLevelM": 4100,
+    "cloudLow": 0.08,
+    "cloudMid": 0.22,
+    "cloudHigh": 0.4,
+    "cloudTotal": 0.34,
+    "precipMmH": 0,
+    "precipProb": 0,
+    "snowMix": 0,
+    "code": 45
+  }
+}

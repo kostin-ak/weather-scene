@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,"><title>Weather Scene</title>
+<style>
+  /* Прозрачность окна: html и body обязаны остаться без фона,
+     иначе в Rainmeter вместо виджета будет чёрный прямоугольник. */
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  body {
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    color: #f2f7ff;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  #widget {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+
+  #scene {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* UI-слой лежит поверх канваса: текст в WebGL рендерится плохо,
+     а DOM даёт нормальный субпиксельный рендер и tabular figures. */
+  /* Слои. z-index обязателен для #dev и #toast: у детей #ui стоит z-index: 1
+     (см. styles.css), и без явного значения панель разработчика оказывалась
+     ПОД текстом виджета — температура и прогноз перекрывали её целиком.
+     #ui, #dev и #settings — соседи без своего stacking context, поэтому их
+     z-index сравниваются напрямую. */
+  #ui, #dev, #settings {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  #dev { z-index: 10; }
+  #settings { z-index: 20; }
+  #toast { z-index: 30; }
+
+  #ui > *, #dev > *, #settings > * { pointer-events: auto; }
+
+  /* Всплывающая подсказка для горячих клавиш: показывает сценарий или время
+     на пару секунд и исчезает, не занимая места постоянно. */
+  #toast {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%) scale(0.96);
+    padding: 10px 16px;
+    border-radius: 12px;
+    background: rgba(8, 13, 24, 0.82);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #f4f8ff;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    text-align: center;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 180ms ease, transform 180ms ease;
+  }
+  #toast.is-on {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+
+</style>
+</head>
+<body>
+  <div id="widget">
+    <canvas id="scene"></canvas>
+    <div id="ui"></div>
+    <div id="dev"></div>
+    <div id="settings"></div>
+    <div id="toast"></div>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

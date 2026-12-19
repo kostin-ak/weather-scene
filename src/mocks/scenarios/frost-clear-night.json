@@ -1,0 +1,40 @@
+{
+  "id": "frost-clear-night",
+  "label": "Ясная морозная ночь",
+  "description": "−22 °C, ноль облаков, луна высоко и почти полная. Главный тест инея: кристаллы расползаются от краёв, при этом звёзды должны остаться видимыми сквозь них. Также проверяет холодный температурный грейд.",
+  "seed": 108,
+  "solarHour": 23.5,
+  "diurnalAmplitudeC": 4,
+  "overrides": {
+    "solarElevation": -20,
+    "solarAzimuth": 0,
+    "moonElevation": 52,
+    "moonAzimuth": 155,
+    "moonIllum": 0.88,
+    "moonPhase": 0.44
+  },
+  "current": {
+    "tempC": -22,
+    "feelsLikeC": -29,
+    "dewPointC": -25,
+    "humidity": 0.78,
+    "pressureHpa": 1035,
+    "windMs": 1.6,
+    "windDirDeg": 120,
+    "gustMs": 2.8,
+    "visibilityM": 34000,
+    "uvIndex": 0,
+    "shortwaveWm2": 0,
+    "cape": 0,
+    "snowDepthM": 0.18,
+    "freezingLevelM": 0,
+    "cloudLow": 0,
+    "cloudMid": 0,
+    "cloudHigh": 0.02,
+    "cloudTotal": 0.01,
+    "precipMmH": 0,
+    "precipProb": 0,
+    "snowMix": 0,
+    "code": 0
+  }
+}

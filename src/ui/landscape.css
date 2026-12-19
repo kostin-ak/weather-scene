@@ -1,0 +1,167 @@
+.light-map {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 51.613%;
+  pointer-events: none;
+}
+.landscape {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.near-trees {
+  fill: #0b1c2b;
+}
+.far-trees {
+  fill: #152f40;
+}
+[data-season='summer'] .far-trees {
+  fill: #123c40;
+}
+[data-season='autumn'] .far-trees {
+  fill: #46313d;
+}
+[data-season='spring'] .far-trees {
+  fill: #1f4547;
+}
+.night .far-trees {
+  fill: #101831;
+}
+.night .near-trees {
+  fill: #091225;
+}
+.roof {
+  fill: #623f3f;
+}
+.snow .roof {
+  fill: #cedbec;
+}
+.windows {
+  fill: #395364;
+}
+.lit .windows {
+  fill: #ffdf86;
+  filter: drop-shadow(0 0 3px #ff9944);
+}
+.w-root .w-house {
+  position: absolute;
+  left: 12%;
+  top: 38%;
+  width: 13%;
+  height: 7%;
+}
+.festive,
+.ornament > * {
+  display: none;
+}
+:is([data-theme='newyear'], [data-theme='christmas']) .festive,
+[data-theme='hearts'] .hearts,
+[data-theme='spring'] .spring,
+[data-theme='halloween'] .halloween {
+  display: block;
+}
+.tree-star,
+.tree-lights,
+.ornament {
+  filter: drop-shadow(0 0 3px #ffb147);
+}
+[data-theme='christmas'] .tree-lights circle {
+  fill: #ffe395;
+}
+[data-theme='christmas'] .tree-lights circle:nth-child(odd) {
+  fill: #ff6357;
+}
+[data-theme='christmas'] .w-panel {
+  --accent: #ffda90;
+}
+.light-map {
+  will-change: opacity;
+}
+.bulbs {
+  filter: drop-shadow(0 0 2px #ffdb8d) drop-shadow(0 0 4px #ffbf57);
+}
+.garland {
+  z-index: 1;
+  inset: 0;
+}
+.mist .far-trees,
+.mist .cabin {
+  opacity: 0.45;
+}
+.mist .near-trees {
+  opacity: 0.8;
+}
+.snow-caps {
+  display: none;
+}
+.snow .snow-caps,
+.rime .snow-caps {
+  display: block;
+  fill: #bfd9ee;
+  opacity: 0.74;
+}
+.rime .snow-caps {
+  fill: #eefaff;
+  opacity: 1;
+  stroke: #e2f5ff;
+  stroke-width: 1;
+}
+.rime .roof {
+  fill: #ebf7ff;
+}
+.celebrate > :not(defs) {
+  display: none;
+}
+[data-theme='space'] .space,
+[data-theme='earth-day'] .celebrate > .earth-day,
+[data-theme='may-day'] .celebrate > .may-day,
+[data-theme='victory'] .victory,
+[data-theme='country'] .country,
+[data-theme='school'] .school,
+[data-theme='spring'] .spring,
+[data-theme='hearts'] .hearts,
+[data-theme='halloween'] .halloween,
+[data-theme='christmas'] .christmas {
+  display: block;
+}
+[data-theme='hearts'] {
+  --accent: #ffafcc;
+}
+[data-theme='spring'] {
+  --accent: #ffc6d4;
+}
+[data-theme='space'] {
+  --accent: #bcb4ff;
+  --custom-sky: #41219555;
+}
+[data-theme='earth-day'] {
+  --accent: #a9e2b4;
+  --custom-sky: #205c4738;
+}
+[data-theme='may-day'] {
+  --accent: #ffd0be;
+  --custom-sky: #8a4d592b;
+}
+[data-theme='school'],
+[data-theme='halloween'] {
+  --accent: #ffb46d;
+  --custom-sky: #95421955;
+}
+[data-theme='country'],
+[data-theme='victory'] {
+  --accent: #ffe2af;
+}
+.w-root.custom-trees .far-trees {
+  fill: var(--custom-trees);
+}
+[data-theme='moon'] .moon {
+  display: block;
+}
+[data-theme='moon'] .w-house {
+  display: none;
+}
+[data-theme='moon'] {
+  --accent: #ffce85;
+}

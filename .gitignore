@@ -1,0 +1,25 @@
+node_modules/
+.vite/
+
+# Собраний в git не держим: это артефакт, а skin/@Resources/dist
+# пересоздаётся командой npm run build.
+skin/@Resources/dist/
+
+# Кэш погоды и локальные настройки (в settings.inc лежит ключ OWM).
+# Каталог cache сам tracked через .gitkeep: curl -o не создаёт директории,
+# поэтому в свежем клоне он обязан существовать, иначе запрос к OWM упадёт.
+skin/@Resources/cache/*
+!skin/@Resources/cache/.gitkeep
+skin/@Resources/config/settings.inc
+
+# Staging-каталог для упаковки .rmskin — артефакт scripts/package.ps1.
+build/
+
+# Дополнительные сюжеты пользователя
+skin/@Resources/extensions/*
+!skin/@Resources/extensions/.gitkeep
+
+*.local
+*.log
+.DS_Store
+Thumbs.db

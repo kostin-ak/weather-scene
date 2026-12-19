@@ -1,0 +1,38 @@
+{
+  "id": "wet-snow-zero",
+  "label": "Мокрый снег, около нуля",
+  "description": "Температура +0.5, snowMix 0.6 — самый сложный режим: дождь и снег одновременно, изотерма низко. Проверяет смешивание двух систем частиц и подтаивание капель на стекле.",
+  "seed": 106,
+  "solarHour": 13,
+  "diurnalAmplitudeC": 2,
+  "overrides": {
+    "solarElevation": 12,
+    "solarAzimuth": 195
+  },
+  "current": {
+    "tempC": 0.5,
+    "feelsLikeC": -3,
+    "dewPointC": 0.1,
+    "humidity": 0.97,
+    "pressureHpa": 999,
+    "windMs": 6.2,
+    "windDirDeg": 300,
+    "gustMs": 11,
+    "visibilityM": 1800,
+    "uvIndex": 0.5,
+    "shortwaveWm2": 80,
+    "cape": 0,
+    "snowDepthM": 0.03,
+    "freezingLevelM": 150,
+    "cloudLow": 1,
+    "cloudMid": 0.92,
+    "cloudHigh": 0.68,
+    "cloudTotal": 1,
+    "precipMmH": 3,
+    "rainMmH": 1.2,
+    "snowCmH": 1.26,
+    "precipProb": 0.9,
+    "snowMix": 0.6,
+    "code": 73
+  }
+}

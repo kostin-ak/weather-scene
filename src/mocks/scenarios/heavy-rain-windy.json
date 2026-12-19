@@ -1,0 +1,37 @@
+{
+  "id": "heavy-rain-windy",
+  "label": "Сильный дождь, ветер",
+  "description": "12 мм/ч при ветре 17 м/с. Основной тест частиц: длина штриха, угол сноса, брызги, мокрый блик и скорость стекания капель по стеклу.",
+  "seed": 104,
+  "solarHour": 14,
+  "diurnalAmplitudeC": 3,
+  "overrides": {
+    "solarElevation": 30,
+    "solarAzimuth": 215
+  },
+  "current": {
+    "tempC": 14,
+    "feelsLikeC": 11,
+    "dewPointC": 13.2,
+    "humidity": 0.93,
+    "pressureHpa": 994,
+    "windMs": 17,
+    "windDirDeg": 255,
+    "gustMs": 24,
+    "visibilityM": 4100,
+    "uvIndex": 1.1,
+    "shortwaveWm2": 160,
+    "cape": 320,
+    "snowDepthM": null,
+    "freezingLevelM": 2600,
+    "cloudLow": 1,
+    "cloudMid": 0.86,
+    "cloudHigh": 0.55,
+    "cloudTotal": 1,
+    "precipMmH": 12,
+    "rainMmH": 12,
+    "precipProb": 0.95,
+    "snowMix": 0,
+    "code": 65
+  }
+}

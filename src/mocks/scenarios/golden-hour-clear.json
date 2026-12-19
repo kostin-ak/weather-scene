@@ -1,0 +1,35 @@
+{
+  "id": "golden-hour-clear",
+  "label": "Золотой час",
+  "description": "Солнце у горизонта, длинные тёплые тона, перистые облака подсвечены снизу. Главный тест палитры: здесь видно, нет ли грязного провала при смешении цветов.",
+  "seed": 102,
+  "solarHour": 17.5,
+  "diurnalAmplitudeC": 7,
+  "overrides": {
+    "solarElevation": 4,
+    "solarAzimuth": 268
+  },
+  "current": {
+    "tempC": 21,
+    "feelsLikeC": 20,
+    "humidity": 0.44,
+    "pressureHpa": 1017,
+    "windMs": 3.1,
+    "windDirDeg": 245,
+    "gustMs": 5.4,
+    "visibilityM": 31000,
+    "uvIndex": 0.7,
+    "shortwaveWm2": 310,
+    "cape": 40,
+    "snowDepthM": null,
+    "freezingLevelM": 3400,
+    "cloudLow": 0.04,
+    "cloudMid": 0.18,
+    "cloudHigh": 0.42,
+    "cloudTotal": 0.3,
+    "precipMmH": 0,
+    "precipProb": 0,
+    "snowMix": 0,
+    "code": 1
+  }
+}
