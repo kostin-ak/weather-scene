@@ -49,7 +49,12 @@ export interface DailyPoint {
 export interface WeatherSnapshot {
   /** Момент, на который актуальны данные (unix sec UTC) */
   asOf: number
-  temperatureHistory?: Array<{ t: number; tempC: number }>
+  temperatureHistory?: Array<{
+    t: number
+    tempC: number
+    /** Сумма свежего снега за час перед t, см. */
+    snowCm?: number
+  }>
   /** Смещение локации от UTC в секундах, из ответа API */
   tzOffsetSec: number
   lat: number

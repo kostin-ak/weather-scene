@@ -1,4 +1,5 @@
 import { allScenarios } from '../data/providers/mock.ts'
+import type { ConditionContext } from './conditions.ts'
 import { paintLook } from './custom.ts'
 import { themes, type Theme } from './calendar.ts'
 import { escapeHtml, icon } from './icons.ts'
@@ -21,6 +22,7 @@ export class Gallery {
   private dialog = document.createElement('dialog')
   private preview = ''
   private painted = ''
+  private context?: ConditionContext
 
   constructor(private root: HTMLElement) {
     const dialog = this.dialog
@@ -86,11 +88,12 @@ export class Gallery {
     window.dispatchEvent(new CustomEvent('weatherpreview', { detail: id }))
   }
 
-  update(date: Date): void {
+  update(date: Date, context = this.context): void {
     this.date = date
-    const stamp = this.theme + date.toISOString().slice(0, 13)
-    if (stamp !== this.painted) {
-      paintLook(this.root, date, this.theme)
+    const stamp = this.theme + date.toISOString().slice(0, 16)
+    if (stamp !== this.painted || this.context?.snapshot !== context?.snapshot) {
+      if (context) this.context = context
+      paintLook(this.root, date, this.theme, context)
       this.painted = stamp
     }
     if (

@@ -5,8 +5,8 @@ interface ExtensionFile {
   data: unknown
 }
 
-const MAX_FILES = 16
-const MAX_BYTES = 256 * 1024
+export const MAX_FILES = 16
+export const MAX_BYTES = 256 * 1024
 const TIMEOUT_MS = 3000
 
 declare global {
@@ -28,7 +28,7 @@ export async function readExtensionFiles(): Promise<ExtensionFile[]> {
   return pending
 }
 
-function isSafeName(name: string): boolean {
+export function isSafeName(name: string): boolean {
   return /^[a-z0-9][a-z0-9._-]{0,79}\.json$/i.test(name)
     && !/^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])\./i.test(name)
 }

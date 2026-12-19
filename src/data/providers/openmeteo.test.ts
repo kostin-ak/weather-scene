@@ -156,6 +156,35 @@ describe('parseOpenMeteo: прошлые семь суток', () => {
     expect(s.temperatureHistory!.at(-1)).toEqual({ t: todayStart + 5 * hour, tempC: 173 })
   })
 
+  it('сохраняет измеренный снег, включая ноль, только в историческом окне', () => {
+    const time = [
+      todayStart - 7 * day,
+      todayStart - 7 * day + hour,
+      todayStart - 3 * hour,
+      todayStart - 2 * hour,
+      todayStart - hour,
+      todayStart,
+      todayStart + hour,
+    ]
+    const snapshot = parseOpenMeteo(JSON.stringify({
+      utc_offset_seconds: offset,
+      current: { time: todayStart, temperature_2m: -4 },
+      hourly: {
+        time,
+        temperature_2m: [-10, -9, -8, -7, -6, -5, -4],
+        snowfall: [1, 0.7, null, -0.2, 0, 1.4, 2.8],
+      },
+    }), NAME)
+
+    expect(snapshot.temperatureHistory).toEqual([
+      { t: todayStart - 7 * day + hour, tempC: -9, snowCm: 0.7 },
+      { t: todayStart - 3 * hour, tempC: -8 },
+      { t: todayStart - 2 * hour, tempC: -7 },
+      { t: todayStart - hour, tempC: -6, snowCm: 0 },
+      { t: todayStart, tempC: -5, snowCm: 1.4 },
+    ])
+  })
+
   it('исключает значения на нижней границе, пропуски и будущие часы', () => {
     const time = [
       todayStart - 7 * day,

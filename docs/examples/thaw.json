@@ -1,0 +1,27 @@
+{
+  "type": "rule",
+  "id": "thaw",
+  "label": "Капель",
+  "priority": 25,
+  "when": {
+    "all": [
+      { "field": "tempC", "op": "gt", "value": 0 },
+      { "field": "roofSnowCm", "op": "gt", "value": 0.05 },
+      { "not": { "field": "code", "op": "in", "value": [95, 96, 99] } }
+    ]
+  },
+  "accent": "#93eae3",
+  "sky": "#386ca7",
+  "variants": [
+    {
+      "when": {
+        "any": [
+          { "field": "phase", "op": "eq", "value": "twilight" },
+          { "time": { "from": "20:30", "to": "05:00" } }
+        ]
+      },
+      "sky": "#774e98",
+      "accent": "#ffd49f"
+    }
+  ]
+}

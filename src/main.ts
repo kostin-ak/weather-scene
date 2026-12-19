@@ -15,6 +15,7 @@ import {
 import { SpringBank } from './data/smoother.ts'
 import { WeatherPoller } from './data/poller.ts'
 import { daylightFactor, solarPosition } from './data/solar.ts'
+import { bare } from './scene/snow.ts'
 import { lakeState, type LakeState } from './scene/lake.ts'
 import type { SceneParams, WeatherSnapshot } from './data/types.ts'
 import { MockProvider, allScenarios } from './data/providers/mock.ts'
@@ -185,8 +186,9 @@ async function main(): Promise<void> {
     try {
       registerExtension(file.data)
       loaded++
-    } catch {
-      adapter.log('Invalid extension: ' + file.name, 'warning')
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : 'Ошибка формата'
+      adapter.log('Invalid extension: ' + file.name + ' · ' + detail.replace(/[\r\n]/g, ' ').slice(0, 160), 'warning')
     }
   }
   adapter.log('extensions loaded=' + loaded + ' parsed=' + files.length, 'info')
@@ -217,7 +219,7 @@ async function main(): Promise<void> {
     devState,
     springs: new SpringBank(),
     scenarioIds: allScenarios().map((s) => s.id),
-    lake: {ice: 0, hours: 0, daily: []},
+    lake: { ice: 0, hours: 0, daily: [], snow: bare },
     snapshot: null,
     stale: false,
     error: null,
@@ -577,13 +579,16 @@ function createPoller(state: App): WeatherPoller {
       state.lastUiUpdate = -Infinity
       state.adapter.log(
         `weather ok ${snapshot.tempC.toFixed(1)}C code=${snapshot.code} src=${snapshot.source}` +
-          ` hourly=${snapshot.hourly.length} daily=${snapshot.daily.length} history=${state.lake.hours} ice=${state.lake.ice.toFixed(2)}`,
+          ` hourly=${snapshot.hourly.length} daily=${snapshot.daily.length} history=${state.lake.hours} ice=${state.lake.ice.toFixed(2)}` +
+          ` snowHours=${state.lake.snow.observedHours} snowCm=${state.lake.snow.snowfallCm.toFixed(1)}` +
+          ` roof=${state.lake.snow.roofCm.toFixed(1)} branches=${state.lake.snow.branchesCm.toFixed(1)}`,
         'info',
       )
     },
     onError: (err) => {
       state.error = err instanceof Error ? err.message : String(err)
       state.stale = state.snapshot !== null
+      if (state.snapshot && !state.snapshot.stale) state.snapshot = { ...state.snapshot, stale: true }
       state.lastUiUpdate = -Infinity
       if (!state.snapshot) state.widget.showStatus('Не удалось загрузить погоду', true)
       state.adapter.log(`weather fetch failed: ${state.error}`, 'error')

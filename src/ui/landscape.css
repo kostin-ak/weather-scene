@@ -35,8 +35,34 @@
 .roof {
   fill: #623f3f;
 }
-.snow .roof {
-  fill: #cedbec;
+.roof-pack {
+  opacity: var(--roof-opacity, 0);
+}
+.roof-sheet {
+  fill: #bfd2e9;
+}
+.roof-ridge {
+  fill: none;
+  stroke: #effaff;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-width: var(--roof-depth, 0);
+}
+.thaw {
+  display: none;
+  position: absolute;
+  left: 12.1053%;
+  top: 40.968%;
+  width: 13.6842%;
+  height: 3.5484%;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dripping:not([data-theme='moon']) .thaw {
+    display: block;
+    contain: strict;
+    transform: translateZ(0);
+  }
 }
 .windows {
   fill: #395364;
@@ -100,7 +126,14 @@
 .rime .snow-caps {
   display: block;
   fill: #bfd9ee;
-  opacity: 0.74;
+  opacity: var(--branch-opacity, 0);
+  stroke: #d9ebff;
+  stroke-linejoin: round;
+  stroke-width: var(--branch-depth, 0);
+}
+.night .snow-caps {
+  fill: #acc8e6;
+  stroke: #ccdef2;
 }
 .rime .snow-caps {
   fill: #eefaff;

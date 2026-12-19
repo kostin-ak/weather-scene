@@ -1,16 +1,20 @@
 import type { WeatherSnapshot } from '../data/types.ts'
 
+import { demoSnow, snowCover, type SnowCover, type SurfaceHour } from './snow.ts'
+
 export interface LakeState {
+  snow: SnowCover
   ice: number
   hours: number
   daily: (number | null)[]
 }
 
-type Reading = { t: number; tempC: number }
+type Reading = SurfaceHour & { t: number }
 type Weather = Pick<
   WeatherSnapshot,
   'source' | 'lat' | 'lon' | 'asOf' | 'tempC' | 'temperatureHistory' | 'stale'
->
+> &
+  Partial<Pick<WeatherSnapshot, 'snowDepthM' | 'snowCmH'>>
 type Cache = Pick<Storage, 'getItem' | 'setItem'>
 const hours = 7 * 24
 
@@ -21,10 +25,16 @@ export function lakeIce(tempC: number): number {
 
 // Считаем при получении данных. Каждый час учитывается один раз, независимо от частоты опроса.
 export function lakeState(s: Weather, storage?: Cache): LakeState {
-  if (s.source === 'mock' || s.source === 'synthetic') return { ice: lakeIce(s.tempC), hours: 0, daily: [] }
+  if (s.source === 'mock' || s.source === 'synthetic')
+    return {
+      ice: lakeIce(s.tempC),
+      hours: 0,
+      daily: [],
+      snow: demoSnow(s.tempC, s.snowDepthM ?? 0, s.snowCmH),
+    }
   const key = 'weather-scene.lake.v1.' + [s.source, s.lat.toFixed(3), s.lon.toFixed(3)].join('.')
   const now = Math.floor(s.asOf / 3600)
-  const samples = new Map<number, number>()
+  const samples = new Map<number, SurfaceHour>()
   function add(point: Reading) {
     if (
       !point ||
@@ -35,7 +45,11 @@ export function lakeState(s: Weather, storage?: Cache): LakeState {
     )
       return
     const hour = Math.floor(point.t / 3600)
-    if (now - hour < hours) samples.set(hour, point.tempC)
+    if (now - hour >= hours) return
+    const sample: SurfaceHour = { tempC: point.tempC }
+    if (typeof point.snowCm === 'number' && Number.isFinite(point.snowCm) && point.snowCm >= 0)
+      sample.snowCm = point.snowCm
+    samples.set(hour, sample)
   }
   try {
     storage ??= window.localStorage
@@ -45,10 +59,18 @@ export function lakeState(s: Weather, storage?: Cache): LakeState {
     /* Данные провайдера работают и без локального хранилища. */
   }
   s.temperatureHistory?.forEach(add)
-  add({ t: s.asOf, tempC: s.tempC })
+  const current: Reading = { t: s.asOf, tempC: s.tempC }
+  // Архив Open-Meteo содержит сумму за прошедший час. Не добавляем поверх неё
+  // текущую скорость. У OWM хранится одно наблюдение за час даже при частых опросах.
+  const cm = s.source === 'owm' ? s.snowCmH : samples.get(now)?.snowCm
+  if (cm !== undefined) current.snowCm = cm
+  add(current)
   if (!s.stale && storage) {
     try {
-      storage.setItem(key, JSON.stringify(Array.from(samples, ([h, tempC]) => ({ t: h * 3600, tempC }))))
+      storage.setItem(
+        key,
+        JSON.stringify(Array.from(samples, ([h, reading]) => ({ t: h * 3600, ...reading }))),
+      )
     } catch {
       /* Квота браузера не должна прерывать прогноз. */
     }
@@ -63,7 +85,7 @@ export function lakeState(s: Weather, storage?: Cache): LakeState {
     let total = 0,
       count = 0
     for (let age = day * 24; age < (day + 1) * 24; age++) {
-      const value = samples.get(now - age)
+      const value = samples.get(now - age)?.tempC
       if (value === undefined) continue
       const w = 2 ** (-age / 72)
       sum += w * value
@@ -73,5 +95,10 @@ export function lakeState(s: Weather, storage?: Cache): LakeState {
     }
     daily.push(count ? total / count : null)
   }
-  return { ice: lakeIce(weight ? sum / weight : s.tempC), hours: samples.size, daily }
+  return {
+    snow: snowCover(samples, now, s.tempC),
+    ice: lakeIce(weight ? sum / weight : s.tempC),
+    hours: samples.size,
+    daily,
+  }
 }

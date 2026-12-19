@@ -65,6 +65,11 @@ export function landscape(): string {
       <path fill="#382f36" d="M51 267v-13l10-10 28 10v13Z"/>
       <path fill="#101e2b" d="M61 243h22l10 12H71Z M78 240h4v9h-4Z"/>
       <path class="roof" d="M47 255l13-14h24l10 13H71l-10-10-11 12Z"/>
+      <g class="roof-pack">
+        <path class="roof-sheet" d="M47 255L60 241H84L94 254Q89 256 84 254T71 255L61 244 49 256Z"/>
+        <path class="roof-ridge" d="M48 254L60 241Q67 240 73 241T84 241L93 253"/>
+        <path fill="#ecfaff" d="M71 253Q75 251 77 253T85 252Q90 251 94 254Q88 255 84 254T71 255Z"/>
+      </g>
       <path d="M52 264h37M52 262h37M52 256h15m-14-3h13" stroke="#957054" stroke-width=".65"/>
       <path d="M69 266v-10h4v10" fill="#201d28"/>
       <path d="M48 267h44m-43 2h47" stroke="#121d2b" stroke-width="1.5"/>

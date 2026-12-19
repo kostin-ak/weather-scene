@@ -114,6 +114,23 @@ try {
     assert.doesNotMatch(probe, /NaN|ALLOCERR/)
     if (id.startsWith('wmo-'))
       assert.ok(probe.includes('code=' + Number(id.slice(4)) + ' '), id + ' ' + probe)
+    if (['blizzard', 'clear-noon-summer', 'wet-snow-zero'].includes(id)) {
+      assert.equal(await page.locator('.thaw').isVisible(), id === 'wet-snow-zero')
+      if (id === 'wet-snow-zero') {
+        await page.waitForFunction(() =>
+          document
+            .querySelector('.thaw')
+            .getContext('2d')
+            .getImageData(0, 0, 52, 22)
+            .data.some((v) => v > 0),
+        )
+        await page.emulateMedia({ reducedMotion: 'reduce' })
+        assert.equal(await page.locator('.thaw').isVisible(), false)
+        await page.emulateMedia({ reducedMotion: 'no-preference' })
+      }
+      const cover = await page.locator('.roof-pack').evaluate((el) => Number(getComputedStyle(el).opacity))
+      assert.equal(cover > 0, id !== 'clear-noon-summer')
+    }
     if (id === 'blizzard' || id === 'clear-noon-summer') {
       assert.equal(await page.locator('.w-root.icy-shore').count(), id === 'blizzard' ? 1 : 0)
     }
@@ -161,6 +178,10 @@ try {
     )
     history.hourly[key] = [...values, ...series.filter((_, i) => times[i] > end)]
   }
+  history.hourly.snowfall = [
+    ...past.map((_, i) => (i === 142 ? 8 : 0)),
+    ...times.filter((t) => t > end).map(() => 20),
+  ]
   history.current.temperature_2m = 1
   await page.route('**/api.open-meteo.com/**', (route) =>
     route.fulfill({
@@ -172,11 +193,12 @@ try {
   await page.click('.w-status button')
   await visible('.w-root:not(.loading)')
   assert.equal(await page.textContent('.w-source span'), 'Open-Meteo')
-  await page.setViewportSize({width:380,height:620})
+  await page.setViewportSize({ width: 380, height: 620 })
   await page.click('.w-lake')
   await visible('.lake-detail')
   assert.equal(await page.locator('.lake-days > div').count(), 7)
   assert.match(await page.textContent('.lake-detail small'), /168 из 168/)
+  assert.match(await page.textContent('.lake-snow'), /8,0 см/)
   await snap('lake')
   await page.keyboard.press('Escape')
   await page.locator('.lake-detail').waitFor({ state: 'hidden' })

@@ -222,7 +222,7 @@ export function parseOpenMeteo(text: string, locationName: string): WeatherSnaps
   const hUv = series(hourlyRaw, 'uv_index', num(cur['uv_index'], 0))
 
   const hourly: HourlyPoint[] = []
-  const temperatureHistory: Array<{ t: number; tempC: number }> = []
+  const temperatureHistory: NonNullable<WeatherSnapshot['temperatureHistory']> = []
   for (let i = 0; i < hTime.length; i++) {
     const t = hTime[i]!
     // timeSeries() намеренно не фильтрует: длина задаёт границу цикла, а
@@ -230,15 +230,18 @@ export function parseOpenMeteo(text: string, locationName: string): WeatherSnaps
     // здесь, а не там — иначе сдвинулись бы ВСЕ последующие часы.
     if (!Number.isFinite(t)) continue
     const hourTemperature = hTemp(i)
+    const hourSnowfall = hSnow(i)
     if (t > historyStart && t <= asOf && Number.isFinite(hourTemperature)) {
-      temperatureHistory.push({ t, tempC: hourTemperature })
+      const point: (typeof temperatureHistory)[number] = { t, tempC: hourTemperature }
+      if (Number.isFinite(hourSnowfall) && hourSnowfall >= 0) point.snowCm = hourSnowfall
+      temperatureHistory.push(point)
     }
     if (t < todayStart) continue
 
     const tc = num(hourTemperature, tempC)
     const rh = clamp01(hRh(i) / 100)
     const pp = Math.max(0, hPrecip(i))
-    const sc = numOrNull(Math.max(0, hSnow(i)))
+    const sc = numOrNull(Math.max(0, hourSnowfall))
     const cc = hCode(i)
     hourly.push({
       t,

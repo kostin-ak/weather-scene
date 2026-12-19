@@ -42,6 +42,10 @@ export class Widget {
   private root = document.createElement('div')
   private lighting: Lighting
   private lakeDetail: LakeDetail
+  private dropFrames = [-1, -1, -1]
+  private thaw: HTMLCanvasElement
+  private reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  private snowCover?: LakeState['snow']
   private forecast: Forecast
   private gallery: Gallery
 
@@ -50,6 +54,7 @@ export class Widget {
     this.root.innerHTML = `
       ${landscape()}
       <div class="w-veil"></div>
+      <canvas class="thaw" width="52" height="22" aria-hidden="true"></canvas>
       <header class="w-head">
         ${icon('location')}<strong class="w-loc"></strong>
         <button class="w-gallery" title="Темы и погода" aria-label="Галерея" aria-haspopup="dialog">${icon('gallery')}</button>
@@ -75,6 +80,7 @@ export class Widget {
       </section>
       <div class="w-status" role="status"><strong></strong><button>Повторить</button></div>`
     container.append(this.root)
+    this.thaw = this.root.querySelector<HTMLCanvasElement>('.thaw')!
     this.lakeDetail = new LakeDetail(this.root)
     this.lighting = new Lighting(this.root)
     this.gallery = new Gallery(this.root)
@@ -106,6 +112,39 @@ export class Widget {
 
   animateLights(timestamp: number): void {
     this.lighting.pulse(timestamp)
+    const rate = this.snowCover?.drip
+    if (!rate || this.thaw.hidden || this.reduced.matches || this.root.dataset.theme === 'moon') return
+    // Капля набухает на карнизе, срывается и ускоряется. Время полёта
+    // не зависит от частоты капели. Между каплями DOM не трогаем.
+    const period = 3400 - 2400 * Math.sqrt(rate)
+    let dirty = false
+    for (let i = 0; i < 3; i++) {
+      const remaining = period * (1 + i * 0.31) - ((timestamp + i * 947) % (period * (1 + i * 0.31)))
+      const size = Math.min(1, Math.max(0, (1050 - remaining) / 600))
+      const fall = Math.max(0, 1 - remaining / 280)
+      const step = Math.round(size * 5) + Math.round(fall * 10)
+      if (this.dropFrames[i] === step) continue
+      this.dropFrames[i] = step
+      dirty = true
+    }
+    if (!dirty) return
+    const ctx = this.thaw.getContext('2d')
+    if (!ctx) return
+    ctx.clearRect(0, 0, 52, 22)
+    for (let i = 0; i < 3; i++) {
+      const step = this.dropFrames[i]!
+      if (step <= 0) continue
+      const x = i === 0 ? 47 : i === 1 ? 3 : 32
+      const fall = Math.max(0, (step - 5) / 10)
+      const size = Math.min(1, step / 5)
+      const y = 1.5 + fall * fall * 17
+      ctx.fillStyle = '#96d8ff'
+      ctx.beginPath()
+      ctx.ellipse(x, y, size, 1.5 * size + fall * 0.6, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(x - 0.6, y, 0.9 * size, 1.2 * size)
+    }
   }
 
   endPreview(): void {
@@ -123,12 +162,33 @@ export class Widget {
     this.root.classList.remove('loading')
     const local = new Date((now + s.tzOffsetSec) * 1000)
     const date = local.toISOString().slice(0, 10)
-    this.gallery.update(local)
+    const { snow } = lake
+    this.gallery.update(local, {
+      date: local,
+      snapshot: s,
+      solarElevation: frame.params.solarElevation,
+      ice: lake.ice,
+      roofSnowCm: snow.roofCm,
+      branchSnowCm: snow.branchesCm,
+      snowfallCm: snow.snowfallCm,
+      snowHours: snow.observedHours,
+      drip: snow.drip,
+    })
+    if (this.snowCover !== snow) {
+      this.snowCover = snow
+      const roof = Math.min(1, Math.sqrt(snow.roofCm / 10))
+      const branch = Math.min(1, Math.sqrt(snow.branchesCm / 5))
+      this.root.classList.toggle('snow', roof > 0.05 || branch > 0.05)
+      this.root.classList.toggle('dripping', snow.drip > 0)
+      this.root.style.setProperty('--roof-opacity', Math.min(1, roof * 2).toFixed(2))
+      this.root.style.setProperty('--roof-depth', (4.5 * roof).toFixed(2))
+      this.root.style.setProperty('--branch-opacity', Math.min(0.84, branch * 1.1).toFixed(2))
+      this.root.style.setProperty('--branch-depth', (branch * 1.05).toFixed(2))
+    }
     const season = seasonFor(local, s.lat)
     if (this.root.dataset.season !== season) this.root.dataset.season = season
     this.root.classList.toggle('mist', s.code === 45 || s.code === 48)
     this.root.classList.toggle('rime', s.code === 48)
-    this.root.classList.toggle('snow', (s.snowDepthM ?? 0) > 0 || s.snowCmH > 0)
     this.root.classList.toggle('icy-shore', lake.ice >= 0.25)
     this.root.classList.toggle('night', frame.params.solarElevation < -3)
     this.lighting.update()

@@ -14,7 +14,7 @@ export class LakeDetail {
     this.dialog.className = 'lake-detail'
     this.dialog.setAttribute('aria-labelledby', 'lake-title')
     this.dialog.innerHTML = `<header><strong id="lake-title">Озеро</strong><button aria-label="Закрыть">${icon('close')}</button></header>
-      <p></p><div class="lake-days"></div><small></small>`
+      <p></p><div class="lake-days"></div><p class="lake-snow"></p><small></small>`
     this.button.onclick = () => this.dialog.showModal()
     this.dialog.querySelector('button')!.onclick = () => this.dialog.close()
     root.querySelector('.w-house')!.after(this.button, this.dialog)
@@ -44,6 +44,16 @@ export class LakeDetail {
         return `<div><b>${v === null ? '·' : Math.round(v) + '°'}</b><span><i class="${v !== null && v > 0 ? 'warm' : 'cold'}" style="height:${size}px"></i></span>${i === 6 ? 'Сейчас' : '−' + (6 - i) + ' д.'}</div>`
       })
       .join('')
+    const snow = lake.snow
+    const snowLabel = this.dialog.querySelector<HTMLElement>('.lake-snow')!
+    snowLabel.hidden = !snow.observedHours
+    snowLabel.textContent =
+      'Выпало снега за ' +
+      snow.observedHours +
+      ' ч · ' +
+      snow.snowfallCm.toFixed(1).replace('.', ',') +
+      ' см' +
+      (snow.drip > 0 ? ' · Капель' : '')
     this.dialog.querySelector('small')!.textContent = lake.hours
       ? 'Учтено часов за неделю · ' +
         lake.hours +

@@ -1,4 +1,10 @@
-param([string]$OutFile = "$env:TEMP\weather-scene.csv", [int]$Seconds = 10)
+param([string]$OutFile = "$env:TEMP\weather-scene.csv", [int]$Seconds = 10,
+  [switch]$CompareDrips,
+  [string[]]$Scenes = @('clear-noon-summer','frost-clear-night','heavy-rain-windy','blizzard','fog-valley'))
+if ($CompareDrips) { $Scenes = @('wet-snow-zero','wet-snow-zero') }
+foreach ($id in $Scenes) {
+  if ($id -cnotmatch '^[a-z0-9-]+$') { throw 'Invalid scene ID' }
+}
 $ErrorActionPreference = 'Stop'
 $rm = Get-Process Rainmeter
 $log = "$env:APPDATA\Rainmeter\Rainmeter.log"
@@ -34,12 +40,17 @@ function Get-WidgetGpu {
 try {
   Invoke-WidgetScript "window.__wsBenchLit=!!document.querySelector('.lit');if(!window.__wsBenchLit)document.querySelector('.w-house').click()"
   $i=0
-  foreach ($scene in 'clear-noon-summer','frost-clear-night','heavy-rain-windy','blizzard','fog-valley') {
+  foreach ($scene in $Scenes) {
     Invoke-WidgetScript "window.dispatchEvent(new CustomEvent('weatherpreview',{detail:'$scene'}))"
     Start-Sleep -Milliseconds 2100
     foreach ($on in @(($i%2),(1-($i%2)))) {
       $display = if ($on) { 'block' } else { 'none' }
-      Invoke-WidgetScript "document.querySelector('.light-map').style.display='$display'"
+      $selector = if ($CompareDrips) { '.thaw' } else { '.light-map' }
+      if ($CompareDrips) {
+        Invoke-WidgetScript "document.querySelector('.thaw').hidden=!$on"
+      } else {
+        Invoke-WidgetScript "document.querySelector('.light-map').style.display='$display'"
+      }
       Start-Sleep -Milliseconds 900
       $clock = [Diagnostics.Stopwatch]::StartNew()
       $cpu = Get-WidgetCpu
@@ -48,7 +59,7 @@ try {
       $cpu = (Get-WidgetCpu) - $cpu
       $gpu = (Get-WidgetGpu) - $gpu
       $elapsed = $clock.Elapsed.TotalSeconds
-      Invoke-WidgetScript "window.__wsProbe();RainmeterAPI.Bang('!Log '+(getComputedStyle(document.querySelector('.light-map')).display)+'-map-'+document.querySelector('.w-root').dataset.theme)"
+      Invoke-WidgetScript "window.__wsProbe();RainmeterAPI.Bang('!Log '+(getComputedStyle(document.querySelector('$selector')).display)+'-map-'+document.querySelector('.w-root').dataset.theme)"
       Start-Sleep -Milliseconds 300
       $tail = Get-Content $log -Tail 8
       $probe = ($tail | Select-String 'probe ok' | Select-Object -Last 1).Line
@@ -59,6 +70,10 @@ try {
         Core=[math]::Round($cpu*100/$elapsed,2); GPU3D=[math]::Round($gpu*100/$elapsed,3)
         FPS=$Matches[1]; FrameMs=$Matches[2]; Quality=$Matches[3]; Particles=$Matches[4]; WMO=$Matches[5]
       }
+      if ($CompareDrips) {
+        $result.Light=1
+        $result | Add-Member -NotePropertyName Drips -NotePropertyValue $on
+      }
       if (!($tail -match "$display-map-newyear")) { throw 'Select the New Year theme and enable Rainmeter logging before running this test.' }
       $result | Export-Csv -LiteralPath $OutFile -Append -NoTypeInformation
       Write-Host ($result | ConvertTo-Json -Compress)
@@ -66,6 +81,6 @@ try {
     $i++
   }
 } finally {
-  Invoke-WidgetScript "document.querySelector('.light-map').style.removeProperty('display');if(!window.__wsBenchLit&&document.querySelector('.lit'))document.querySelector('.w-house').click();delete window.__wsBenchLit;window.dispatchEvent(new CustomEvent('weatherpreview',{detail:''}))"
+  Invoke-WidgetScript "document.querySelector('.light-map').style.removeProperty('display');if(!window.__wsBenchLit&&document.querySelector('.lit'))document.querySelector('.w-house').click();delete window.__wsBenchLit;document.querySelector('.thaw').hidden=false;window.dispatchEvent(new CustomEvent('weatherpreview',{detail:''}))"
   foreach ($counter in $counters) { $counter.Dispose() }
 }
