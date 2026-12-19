@@ -32,6 +32,28 @@ try {
   await page.click('[data-theme-id=newyear]')
   await page.click('.w-house')
   await visible('.lit .light-map')
+  const layout = await page.evaluate(() => {
+    const c = document.getElementById('scene')
+    const groups = [...document.querySelectorAll('.conifer-sway')]
+    return {
+      canvas: [c.width, c.height, c.clientHeight],
+      groups: groups.map((el) => [el.clientWidth, el.clientHeight, el.querySelectorAll('path').length > 0]),
+    }
+  })
+  assert.deepEqual(layout.canvas, [380, 341, 341])
+  assert.deepEqual(layout.groups, Array(4).fill([168, 200, true]))
+  const scaleSession = await page.context().newCDPSession(page)
+  for (const [deviceScaleFactor, width, height] of [[1.5, 570, 930], [1, 380, 341]]) {
+    await scaleSession.send('Emulation.setDeviceMetricsOverride', {
+      width: 480, height: 720, deviceScaleFactor, mobile: false,
+    })
+    await page.waitForFunction(([w, h]) => {
+      const canvas = document.getElementById('scene')
+      return canvas.width === w && canvas.height === h
+    }, [width, height])
+  }
+  await scaleSession.send('Emulation.clearDeviceMetricsOverride')
+  await scaleSession.detach()
   const measure = async (enabled) => {
     await page.locator('.light-map').evaluate((el, on) => {
       el.hidden = !on

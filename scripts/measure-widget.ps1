@@ -1,4 +1,6 @@
 param([string]$OutFile = "$env:TEMP\weather-scene.csv", [int]$Seconds = 10,
+  [switch]$CompositionSuite,
+  [switch]$IsolateLayers,
   [switch]$ProfileBlizzard,
   [switch]$EffectsSuite,
   [switch]$CompareDrips,
@@ -6,6 +8,11 @@ param([string]$OutFile = "$env:TEMP\weather-scene.csv", [int]$Seconds = 10,
   [switch]$WindSuite,
   [string[]]$Scenes = @('clear-noon-summer','frost-clear-night','heavy-rain-windy','blizzard','fog-valley'))
 if (($CompareNature -and $CompareDrips) -or ($WindSuite -and ($CompareDrips -or $CompareNature))) { throw 'Choose only one effect' }
+if ($CompositionSuite -or $IsolateLayers) {
+  $EffectsSuite = $true
+  if ($IsolateLayers -and !$PSBoundParameters.ContainsKey('Scenes')) { $Scenes = @('blizzard') }
+  $CompositionSuite = $true
+}
 if ($ProfileBlizzard) {
   if ($CompareDrips -or $CompareNature -or $WindSuite) { throw 'Choose only one effect' }
   $Scenes = @('blizzard')
@@ -13,7 +20,7 @@ if ($ProfileBlizzard) {
 }
 if ($EffectsSuite) {
   if ($ProfileBlizzard -or $CompareDrips -or $CompareNature -or $WindSuite) { throw 'Choose only one effect' }
-  if (!$PSBoundParameters.ContainsKey('Scenes')) { $Scenes = @('blizzard','heavy-rain-windy','fog-valley','wmo-48') }
+  if (!$IsolateLayers -and !$PSBoundParameters.ContainsKey('Scenes')) { $Scenes = @('blizzard','heavy-rain-windy','fog-valley','wmo-48') }
   $null = Get-Command nvidia-smi
 }
 if ($WindSuite) { $Scenes = @('spring-orchard','autumn-leaves','heavy-rain-windy','blizzard') }
@@ -23,7 +30,9 @@ foreach ($id in $Scenes) {
   if ($id -cnotmatch '^[a-z0-9-]+$') { throw 'Invalid scene ID' }
 }
 $ErrorActionPreference = 'Stop'
-$rm = Get-Process Rainmeter
+# Command-line bang invocations can briefly appear as a second process.
+$rm = Get-Process Rainmeter | Where-Object Path | Sort-Object StartTime | Select-Object -First 1
+if (!$rm) { throw 'Rainmeter unavailable' }
 $log = "$env:APPDATA\Rainmeter\Rainmeter.log"
 function Invoke-WidgetScript([string]$js) {
   & $rm.Path '!CommandMeasure' 'MeasureWebView' "Execute $js" 'WeatherScene'
@@ -54,14 +63,37 @@ function Get-WidgetGpu {
   foreach ($counter in $counters) { $ticks += $counter.NextSample().RawValue }
   return $ticks/1e7
 }
+$monitor = $null
+$systemCpu = $null
+if ($CompositionSuite) {
+  # One process for the entire run. Board power includes other applications.
+  $systemCpu = [Diagnostics.PerformanceCounter]::new('Processor','% Processor Time','_Total')
+  $monitor = [Diagnostics.Process]::new()
+  $monitor.StartInfo.FileName = (Get-Command nvidia-smi.exe).Source
+  $monitor.StartInfo.Arguments = '--query-gpu=timestamp,clocks.gr,power.draw,utilization.gpu --format=csv,noheader,nounits -i 0 -lms 500'
+  $monitor.StartInfo.UseShellExecute = $false
+  $monitor.StartInfo.CreateNoWindow = $true
+  $monitor.StartInfo.RedirectStandardOutput = $true
+}
 try {
+  if ($monitor) {
+    $null = $monitor.Start()
+    $line = $monitor.StandardOutput.ReadLineAsync()
+  }
   Invoke-WidgetScript "window.__wsBenchLit=!!document.querySelector('.lit');if(!window.__wsBenchLit)document.querySelector('.w-house').click()"
   $i=0
   foreach ($scene in $Scenes) {
     Invoke-WidgetScript "window.dispatchEvent(new CustomEvent('weatherpreview',{detail:'$scene'}))"
     Start-Sleep -Milliseconds 2100
     $modes = if ($ProfileBlizzard -or $EffectsSuite) { @(1) } elseif ($WindSuite) { @(1,1) } else { @(($i%2),(1-($i%2))) }
-    foreach ($on in $modes) {
+    if ($IsolateLayers) { $modes = @('full','scene','hidden','ui','full') }
+    foreach ($mode in $modes) {
+      $on = if ($IsolateLayers) { 1 } else { $mode }
+      if ($IsolateLayers) {
+        $ui = if ($mode -in 'scene','hidden') { 'hidden' } else { 'visible' }
+        $canvas = if ($mode -in 'ui','hidden') { 'hidden' } else { 'visible' }
+        Invoke-WidgetScript "document.getElementById('ui').style.visibility='$ui';document.getElementById('scene').style.visibility='$canvas'"
+      }
       $display = if ($on) { 'block' } else { 'none' }
       $selector = if ($CompareDrips) { '.thaw' } else { '.light-map' }
       if ($CompareNature) {
@@ -73,10 +105,14 @@ try {
         Invoke-WidgetScript "document.querySelector('.light-map').style.display='$display'"
       }
       Start-Sleep -Milliseconds 900
+      if ($systemCpu) { $null = $systemCpu.NextValue() }
+      $start = [datetime]::Now
       $clock = [Diagnostics.Stopwatch]::StartNew()
       $cpu = Get-WidgetCpu
       $gpu = Get-WidgetGpu
-      if ($ProfileBlizzard -or $EffectsSuite) {
+      if ($CompositionSuite) {
+        Start-Sleep -Seconds $Seconds
+      } elseif ($ProfileBlizzard -or $EffectsSuite) {
         $clocks = [Collections.Generic.List[int]]::new()
         $lastGpu = $gpu
         $lastCpu = $cpu
@@ -104,6 +140,26 @@ try {
       $cpu = (Get-WidgetCpu) - $cpu
       $gpu = (Get-WidgetGpu) - $gpu
       $elapsed = $clock.Elapsed.TotalSeconds
+      $end = [datetime]::Now
+      if ($systemCpu) { $load = $systemCpu.NextValue() }
+      if ($CompositionSuite) {
+        $samples = @(
+          do {
+            if (!$line.Wait(3500) -or !$line.Result) { throw 'No NVIDIA telemetry' }
+            $fields = $line.Result -split ',\s*'
+            $line = $monitor.StandardOutput.ReadLineAsync()
+            $stamp = [datetime]::ParseExact($fields[0],'yyyy/MM/dd HH:mm:ss.fff',[cultureinfo]::InvariantCulture)
+            if ($stamp -ge $start -and $stamp -lt $end) {
+              [pscustomobject]@{
+                Scene=$scene; Mode=$mode; Offset=[math]::Round(($stamp-$start).TotalSeconds,3)
+                MHz=[int]$fields[1]; BoardW=[double]$fields[2]; BoardGPU=[int]$fields[3]
+              }
+            }
+          } while ($stamp -lt $end)
+        )
+        if (!$samples.Count) { throw 'No telemetry in interval' }
+        $samples | Export-Csv -LiteralPath "$OutFile.samples.csv" -Append -NoTypeInformation
+      }
       Invoke-WidgetScript "window.__wsProbe();RainmeterAPI.Bang('!Log '+(getComputedStyle(document.querySelector('$selector')).display)+'-map-'+document.querySelector('.w-root').dataset.theme)"
       Start-Sleep -Milliseconds 300
       $tail = Get-Content $log -Tail 8
@@ -122,7 +178,14 @@ try {
         $result.Light=1
         $result | Add-Member -NotePropertyName Drips -NotePropertyValue $on
       }
-      if ($ProfileBlizzard -or $EffectsSuite) {
+      if ($CompositionSuite) {
+        $result | Add-Member -NotePropertyName SystemCPU -NotePropertyValue ([math]::Round($load,2))
+        $result | Add-Member -NotePropertyName Mode -NotePropertyValue $mode
+        foreach ($field in 'MHz','BoardW','BoardGPU') {
+          $mean = ($samples | Measure-Object -Property $field -Average).Average
+          $result | Add-Member -NotePropertyName $field -NotePropertyValue ([math]::Round($mean,2))
+        }
+      } elseif ($ProfileBlizzard -or $EffectsSuite) {
         $result | Add-Member -NotePropertyName MeanMHz -NotePropertyValue ([math]::Round(($clocks | Measure-Object -Average).Average))
       }
       $theme = if ($CompareNature -or $WindSuite -or $ProfileBlizzard -or $EffectsSuite) { '(plain|newyear)' } else { 'newyear' }
@@ -133,6 +196,14 @@ try {
     $i++
   }
 } finally {
+  if ($systemCpu) { $systemCpu.Dispose() }
+  if ($monitor -and $line) {
+    if (!$monitor.HasExited) { $monitor.Kill() }
+    $monitor.Dispose()
+  }
+  if ($IsolateLayers) {
+    Invoke-WidgetScript "document.getElementById('ui').style.removeProperty('visibility');document.getElementById('scene').style.removeProperty('visibility')"
+  }
   Invoke-WidgetScript "document.querySelector('.light-map').style.removeProperty('display');if(!window.__wsBenchLit&&document.querySelector('.lit'))document.querySelector('.w-house').click();delete window.__wsBenchLit;document.querySelector('.nature-motion').hidden=false;document.querySelector('.nature-still').style.removeProperty('display');document.querySelector('.thaw').hidden=false;window.dispatchEvent(new CustomEvent('weatherpreview',{detail:''}))"
   foreach ($counter in $counters) { $counter.Dispose() }
 }

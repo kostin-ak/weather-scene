@@ -17,7 +17,14 @@
 .far-trees {
   fill: #152f40;
 }
-.conifer-sway,
+.conifer-sway {
+  position: absolute;
+  top: 23.5483871%; /* 146 / 620 */
+  width: 44.2105263%; /* 168 / 380 */
+  height: 32.2580645%; /* 200 / 620 */
+  contain: strict;
+  will-change: transform;
+}
 .foliage-sway {
   transform-box: view-box;
   will-change: transform;

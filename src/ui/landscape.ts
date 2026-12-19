@@ -28,7 +28,12 @@ function grove(coords: number[][], decoratedX?: number): string {
     const base = decoratedX ? (right ? 318 : 314) : (right ? 289 : 277)
     const trees = coords.filter(([x]) => (x! > 190) === right)
       .map(([x, y, h]) => conifer(x!, y!, h!, x === decoratedX ? treeOrnaments() : '')).join('')
-    return `<g class="conifer-sway" style="transform-origin:0px ${base}px">${trees}</g>`
+    // Движется только компактная текстура своей части леса. Оставляем
+    // запас за краем окна для веток, которые ветер заносит в кадр.
+    const left = right ? 248 : -36
+    return `<div class="conifer-sway" style="left:${left / 380 * 100}%;transform-origin:0 ${(base - 146) / 200 * 100}%">
+      <svg class="landscape" viewBox="${left} 146 168 200" preserveAspectRatio="none">${trees}</svg>
+    </div>`
   }).join('')
 }
 
@@ -61,8 +66,9 @@ function treeOrnaments(): string {
 }
 
 export function landscape(): string {
-  return `<svg class="landscape landscape-sway" viewBox="0 0 380 620" preserveAspectRatio="none" aria-hidden="true">
-    <g class="far-trees">${grove([
+  const layer = '<svg class="landscape" viewBox="0 0 380 620" preserveAspectRatio="none">'
+  return `<div class="landscape landscape-sway" aria-hidden="true">
+    <div class="landscape far-trees">${grove([
       [1, 279, 85],
       [12, 276, 58],
       [21, 275, 63],
@@ -81,8 +87,8 @@ export function landscape(): string {
       [366, 290, 88],
       [378, 280, 122],
     ])}
-    <path d="M0 265Q62 260 124 278L76 281 0 287ZM380 272L282 288 380 298Z"/></g>
-    <g class="cabin">
+    ${layer}<path d="M0 265Q62 260 124 278L76 281 0 287ZM380 272L282 288 380 298Z"/></svg></div>
+    ${layer}<g class="cabin">
       <path fill="#382f36" d="M51 267v-13l10-10 28 10v13Z"/>
       <path fill="#101e2b" d="M61 243h22l10 12H71Z M78 240h4v9h-4Z"/>
       <path class="roof" d="M47 255l13-14h24l10 13H71l-10-10-11 12Z"/>
@@ -95,9 +101,9 @@ export function landscape(): string {
       <path d="M69 266v-10h4v10" fill="#201d28"/>
       <path d="M48 267h44m-43 2h47" stroke="#121d2b" stroke-width="1.5"/>
       <path class="windows" d="M56 256h3v5h-3Zm5 0h3v5h-3Zm14 1h4v5h-4Zm7 0h4v5h-4Z"/>
-    </g>
-    <g class="near-trees">
-      <path d="M0 260Q35 262 76 295L154 316H230L300 303 380 272V375H0Z"/>
+    </g></svg>
+    <div class="landscape near-trees">
+      ${layer}<path d="M0 260Q35 262 76 295L154 316H230L300 303 380 272V375H0Z"/></svg>
       ${grove([
         [0, 320, 148],
         [16, 303, 98],
@@ -115,8 +121,8 @@ export function landscape(): string {
         [365, 321, 91],
         [380, 315, 144],
       ], 345)}
-    </g>
-    <g class="nature-still"></g>
+    </div>
+    ${layer}<g class="nature-still"></g>
     ${celebrations()}
-  </svg><svg class="landscape garland festive" viewBox="0 0 380 620" preserveAspectRatio="none" aria-hidden="true">${garland()}</svg>`
+  </svg></div><svg class="landscape garland festive" viewBox="0 0 380 620" preserveAspectRatio="none" aria-hidden="true">${garland()}</svg>`
 }

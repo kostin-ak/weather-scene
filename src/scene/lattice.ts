@@ -8,12 +8,16 @@ import {
 } from './gl.ts'
 import type { Wind } from './wind.ts'
 
+const TILE_SIZE = 96
+const TILE_COUNT = 15
+const FOG_TILE = 12
+
 // По четыре окна на слой: две октавы деформации и две плотности.
 // Атлас движется за погодой крупными шагами. Шум не становится периодическим.
 export class CloudLattice {
   private table: Fbo | null = null
   private failed = false
-  private origins = new Float32Array(30)
+  private origins = new Float32Array(TILE_COUNT * 2)
   private fogReady = false
   private uploads = new WeakSet<Program>()
 
@@ -34,10 +38,11 @@ export class CloudLattice {
     for (let i = 0; i < 3; i++) {
       if (Math.abs(wind.cloudX[i]!) > 1e6 || Math.abs(wind.cloudY[i]!) > 1e6) return
     }
-    let dirty = !this.table
+    const initializing = !this.table
+    let dirtyTiles = initializing ? (1 << TILE_COUNT) - 1 : 0
     if (!this.table) {
       try {
-        this.table = createFbo(gl, 96, 1440, 'rgba32f', true, false)
+        this.table = createFbo(gl, TILE_SIZE, TILE_SIZE * TILE_COUNT, 'rgba32f', true, false)
       } catch {
         this.failed = true
         return
@@ -47,20 +52,21 @@ export class CloudLattice {
       const x = seed - wind.cloudX[i]! * aspect
       const y = seed - wind.cloudY[i]!
       for (let k = 0; k < 2; k++) {
-        const j = i * 8 + k * 4
+        const tile = i * 4 + k * 2
         const a = k ? x + 3 : x * 0.42 + 4
         const b = k ? y + 6 : y * 0.42 + 5
         if (
-          !dirty &&
-          Math.abs(a - this.origins[j]! - 48) < 3 &&
-          Math.abs(b - this.origins[j + 1]! - 48) < 3
+          !initializing &&
+          Math.abs(a - this.origins[tile * 2]! - TILE_SIZE / 2) < 3 &&
+          Math.abs(b - this.origins[tile * 2 + 1]! - TILE_SIZE / 2) < 3
         )
           continue
-        this.origins[j] = Math.floor(a) - 48
-        this.origins[j + 1] = Math.floor(b) - 48
-        this.origins[j + 2] = Math.floor((a * 0.8 - b * 0.6) * 2.03) - 48
-        this.origins[j + 3] = Math.floor((a * 0.6 + b * 0.8) * 2.03) - 48
-        dirty = true
+        dirtyTiles |= this.setOrigin(tile, Math.floor(a), Math.floor(b))
+        dirtyTiles |= this.setOrigin(
+          tile + 1,
+          Math.floor((a * 0.8 - b * 0.6) * 2.03),
+          Math.floor((a * 0.6 + b * 0.8) * 2.03),
+        )
       }
     }
     // Три октавы тумана занимают хвост общей таблицы. В видимой части
@@ -70,30 +76,48 @@ export class CloudLattice {
       let y = 12.4 + wind.dz * 0.019
       if (
         !this.fogReady ||
-        Math.abs(x - this.origins[24]! - 48) > 2 ||
-        Math.abs(y - this.origins[25]! - 48) > 2
+        Math.abs(x - this.origins[FOG_TILE * 2]! - TILE_SIZE / 2) > 2 ||
+        Math.abs(y - this.origins[FOG_TILE * 2 + 1]! - TILE_SIZE / 2) > 2
       ) {
-        for (let j = 24; j < 30; j += 2) {
-          this.origins[j] = Math.round(x) - 48
-          this.origins[j + 1] = Math.round(y) - 48
+        for (let tile = FOG_TILE; tile < TILE_COUNT; tile++) {
+          dirtyTiles |= this.setOrigin(tile, Math.round(x), Math.round(y))
           const next = (0.8 * x - 0.6 * y) * 2.03
           y = (0.6 * x + 0.8 * y) * 2.03
           x = next
         }
-        dirty = true
         this.fogReady = true
       }
     }
-    if (dirty) {
+    if (dirtyTiles) {
       this.uploads = new WeakSet()
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.table.fb)
-      gl.viewport(0, 0, 96, 1440)
-      gl.scissor(0, 0, 96, 1440)
+      gl.viewport(0, 0, TILE_SIZE, TILE_SIZE * TILE_COUNT)
       program.use(gl)
       program.v2arr(gl, 'uOrigins[0]', this.origins)
-      drawFullscreenTri(gl, tri)
+      // Соседние полосы объединяем. Полный viewport сохраняет координаты
+      // gl_FragCoord, по которым шейдер выбирает номер полосы.
+      for (let tile = 0; tile < TILE_COUNT;) {
+        if (!(dirtyTiles & (1 << tile))) {
+          tile++
+          continue
+        }
+        const first = tile++
+        while (tile < TILE_COUNT && (dirtyTiles & (1 << tile))) tile++
+        gl.scissor(0, first * TILE_SIZE, TILE_SIZE, (tile - first) * TILE_SIZE)
+        drawFullscreenTri(gl, tri)
+      }
     }
     return this.table.tex
+  }
+
+  private setOrigin(tile: number, x: number, y: number): number {
+    const index = tile * 2
+    const left = x - TILE_SIZE / 2
+    const bottom = y - TILE_SIZE / 2
+    if (this.origins[index] === left && this.origins[index + 1] === bottom) return 0
+    this.origins[index] = left
+    this.origins[index + 1] = bottom
+    return 1 << tile
   }
 
   bind(

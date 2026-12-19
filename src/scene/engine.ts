@@ -107,7 +107,7 @@ interface QualityLevel {
 /**
  * Минимальный интервал между сменами ступени качества, мс.
  *
- * Каждая смена уничтожает и пересоздаёт четыре FBO, а также меняет внутреннее
+ * Смена ступени меняет внутреннее
  * разрешение, что видно как пульсация чёткости. Кулдаун ограничивает частоту
  * этих событий даже в том случае, если условие спуска начнёт колебаться по
  * какой-то другой причине.
@@ -168,6 +168,7 @@ export class SceneRenderer {
   private cssHeight = 0
   private backingW = 0
   private backingH = 0
+  private outputOffset = 0
   private sceneW = 0
   private sceneH = 0
   private dropW = 0
@@ -259,7 +260,7 @@ export class SceneRenderer {
 
   /** Принудительно сбросить лестницу качества (после смены сценария в dev-панели). */
   resetQuality(): void {
-    this.qualityLevel = 0
+    this.applyQuality(0)
     this.frameMsAccum = 0
     this.frameCount = 0
   }
@@ -288,129 +289,106 @@ export class SceneRenderer {
    * изменился. Пересоздание FBO — это выделение видеопамяти, делать его на
    * каждый пиксель ресайза нельзя.
    */
-  resize(cssWidth: number, cssHeight: number): void {
+  resize(cssWidth: number, cssHeight: number): boolean {
     const w = Math.max(1, Math.round(cssWidth))
     const h = Math.max(1, Math.round(cssHeight))
     /*
      * DPR проверяется наравне с CSS-размером.
      *
-     * uCornerRadius перечитывает devicePixelRatio КАЖДЫЙ кадр, а backing store
-     * и все FBO читают его только внутри allocate(). Смена DPR без смены
-     * CSS-размера — перенос окна между мониторами разной плотности или смена
-     * масштаба системы — рассогласовывала их: маска скругления переставала
-     * совпадать с фактическими границами карточки.
+     * Радиус углов и разрешение меняются одновременно, в том числе
+     * при перемещении виджета между мониторами с разным масштабом.
      */
     const dpr = Math.min(window.devicePixelRatio || 1, DPR_CAP)
-    if (w === this.cssWidth && h === this.cssHeight && dpr === this.lastDpr) return
+    if (w === this.cssWidth && h === this.cssHeight && dpr === this.lastDpr) return true
+    this.allocate(w, h, dpr, this.qualityLevel)
+    return !this.allocError
+  }
+
+  // Резервируем только изменившиеся текстуры. Пока весь комплект не готов,
+  // прежние размеры и качество остаются действующими.
+  private allocate(w: number, h: number, dpr: number, quality: number): void {
+    const gl = this.gl
+    const lvl = QUALITY_LEVELS[quality]!
+    const pixels = (n: number) => Math.max(1, Math.round(n))
+    const width = pixels(w * dpr)
+    const height = pixels(h * dpr)
+    const sw = pixels(width * lvl.internalScale)
+    const sh = pixels(height * lvl.internalScale)
+    const fmt = this.floatOk ? 'rgba16f' : 'rgba8'
+    const created: Fbo[] = []
+    const reserve = (old: Fbo | null, x: number, y: number) => {
+      if (old && old.width === x && old.height === y) return old
+      const next = createFbo(gl, x, y, fmt, this.floatOk)
+      created.push(next)
+      return next
+    }
+    let scene, drops, bloomA, bloomB
+    try {
+      scene = reserve(this.sceneFbo, sw, sh)
+      drops = reserve(this.dropletFbo, pixels(sw * .6), pixels(sh * .6))
+      bloomA = reserve(this.bloomA, pixels(sw * .3), pixels(sh * .3))
+      bloomB = reserve(this.bloomB, bloomA.width, bloomA.height)
+    } catch (error) {
+      for (const target of created) deleteFbo(gl, target)
+      if (!this.sceneFbo) throw error
+      this.allocError = `FBO ${sw}x${sh} failed, kept ${this.sceneW}x${this.sceneH}`
+      return
+    }
+
+    // Обрезаем только целое число строк без изменения масштаба CSS.
+    // На дробном DPR оставляем прежнюю сетку, чтобы избежать интерполяции.
+    const offset = height === h ? Math.floor(height * OUTPUT_BOTTOM) : 0
+    const canvas = gl.canvas as HTMLCanvasElement
+    if (canvas.width !== width) canvas.width = width
+    if (canvas.height !== height - offset) canvas.height = height - offset
+    canvas.style.height = offset ? `${100 * (height - offset) / height}%` : '100%'
+
+    if (scene !== this.sceneFbo) {
+      this.backdrop.reset(gl)
+      deleteFbo(gl, this.sceneFbo)
+    }
+    if (drops !== this.dropletFbo) {
+      deleteFbo(gl, this.dropletFbo)
+      this.staticGlass = null
+    }
+    if (bloomA !== this.bloomA) deleteFbo(gl, this.bloomA)
+    if (bloomB !== this.bloomB) deleteFbo(gl, this.bloomB)
+    if (this.lightField && (this.lightField.width !== width || this.lightField.height !== height - offset)) {
+      deleteFbo(gl, this.lightField)
+      this.lightField = null
+    }
+    this.lightKey = undefined
+    this.lightFailed = false
+    this.allocError = null
     this.cssWidth = w
     this.cssHeight = h
     this.lastDpr = dpr
-    this.allocate()
+    this.qualityLevel = quality
+    this.backingW = width
+    this.backingH = height
+    this.outputOffset = offset
+    this.sceneW = sw
+    this.sceneH = sh
+    this.dropW = drops.width
+    this.dropH = drops.height
+    this.bloomW = bloomA.width
+    this.bloomH = bloomA.height
+    this.sceneFbo = scene
+    this.dropletFbo = drops
+    this.bloomA = bloomA
+    this.bloomB = bloomB
   }
 
-  private allocate(): void {
-    const gl = this.gl
-    const lvl = QUALITY_LEVELS[this.qualityLevel]!
-    const dpr = Math.min(window.devicePixelRatio || 1, DPR_CAP)
-
-    this.backingW = Math.max(1, Math.round(this.cssWidth * dpr))
-    this.backingH = Math.max(1, Math.round(this.cssHeight * dpr))
-    this.sceneW = Math.max(1, Math.round(this.backingW * lvl.internalScale))
-    this.sceneH = Math.max(1, Math.round(this.backingH * lvl.internalScale))
-    this.dropW = Math.max(1, Math.round(this.sceneW * 0.6))
-    this.dropH = Math.max(1, Math.round(this.sceneH * 0.6))
-    this.bloomW = Math.max(1, Math.round(this.sceneW * 0.3))
-    this.bloomH = Math.max(1, Math.round(this.sceneH * 0.3))
-
-    const canvas = gl.canvas as HTMLCanvasElement
-    if (canvas.width !== this.backingW || canvas.height !== this.backingH) {
-      canvas.width = this.backingW
-      canvas.height = this.backingH
-    }
-
-    const fmt = this.floatOk ? 'rgba16f' : 'rgba8'
-
-    /*
-     * Все четыре FBO создаются во временные переменные и фиксируются только
-     * при полном успехе; прежние удаляются ПОСЛЕ этого.
-     *
-     * Раньше старые удалялись до пересоздания, и если createFbo бросал
-     * (framebuffer incomplete, превышен MAX_TEXTURE_SIZE при большом окне и
-     * высоком internalScale, кончилась видеопамять), поля продолжали указывать
-     * на УЖЕ УДАЛЁННЫЕ объекты. Проверка на null в render() их не ловила:
-     * bindFramebuffer с удалённым именем переключается на default framebuffer,
-     * и проходы капель с bloom рисовали прямо в канвас под чужим viewport'ом,
-     * а glass.frag семплировал дефолтную чёрную текстуру. Исключение при этом
-     * уходило в window.onerror и писало в лог Rainmeter каждый кадр навсегда.
-     *
-     * Откат размеров обязателен: cssWidth/sceneW уже перезаписаны, и если
-     * оставить их при старых FBO, состояние разойдётся с реально выделенными
-     * буферами — render() будет выставлять viewport по одним числам, а
-     * семплить текстуры других размеров.
-     */
-    const prev = {
-      backingW: this.backingW,
-      backingH: this.backingH,
-      sceneW: this.sceneW,
-      sceneH: this.sceneH,
-      dropW: this.dropW,
-      dropH: this.dropH,
-      bloomW: this.bloomW,
-      bloomH: this.bloomH,
-      canvasW: (gl.canvas as HTMLCanvasElement).width,
-      canvasH: (gl.canvas as HTMLCanvasElement).height,
-    }
-    const nextScene = createFbo(gl, this.sceneW, this.sceneH, fmt, this.floatOk)
-    const nextDroplet = createFbo(gl, this.dropW, this.dropH, fmt, this.floatOk)
-    const nextBloomA = createFbo(gl, this.bloomW, this.bloomH, fmt, this.floatOk)
-    const nextBloomB = createFbo(gl, this.bloomW, this.bloomH, fmt, this.floatOk)
-
-    if (!nextScene || !nextDroplet || !nextBloomA || !nextBloomB) {
-      // Частичный успех: освобождаем созданное, откатываем размеры и
-      // продолжаем на прежнем выделении. Виджет останется живым в чуть
-      // меньшем разрешении вместо чёрного экрана с вечным логом.
-      deleteFbo(gl, nextScene)
-      deleteFbo(gl, nextDroplet)
-      deleteFbo(gl, nextBloomA)
-      deleteFbo(gl, nextBloomB)
-      this.backingW = prev.backingW
-      this.backingH = prev.backingH
-      this.sceneW = prev.sceneW
-      this.sceneH = prev.sceneH
-      this.dropW = prev.dropW
-      this.dropH = prev.dropH
-      this.bloomW = prev.bloomW
-      this.bloomH = prev.bloomH
-      const c = gl.canvas as HTMLCanvasElement
-      c.width = prev.canvasW
-      c.height = prev.canvasH
-      // Не логируем напрямую: у рендерера нет канала наружу, а молчаливое
-      // восстановление — это ровно тот класс дефектов, который невозможно
-      // диагностировать. Поле уезжает в probe(), который main.ts и так пишет
-      // в лог Rainmeter.
-      this.allocError = `FBO ${String(this.sceneW)}x${String(this.sceneH)} failed, kept ${String(prev.sceneW)}x${String(prev.sceneH)}`
-      return
-    }
-    this.allocError = null
-
-    this.backdrop.reset(gl)
-    deleteFbo(gl, this.lightField)
-    this.lightField = null
-    this.lightFailed = false
-    this.lightKey = undefined
-    deleteFbo(gl, this.sceneFbo)
-    deleteFbo(gl, this.dropletFbo)
-    deleteFbo(gl, this.bloomA)
-    deleteFbo(gl, this.bloomB)
-    this.sceneFbo = nextScene
-    this.dropletFbo = nextDroplet
-    this.bloomA = nextBloomA
-    this.bloomB = nextBloomB
+  private applyQuality(level: number): void {
+    if (this.qualityLevel !== level && this.sceneFbo)
+      this.allocate(this.cssWidth, this.cssHeight, this.lastDpr, level)
   }
 
-  /** Пересоздать FBO при смене ступени качества. */
-  private applyQuality(): void {
-    this.allocate()
+  // Одинаковая проекция у карты света, стекла и ближних осадков.
+  private outputViewport(): void {
+    const skip = this.outputOffset
+    this.gl.viewport(0, -skip, this.backingW, this.backingH)
+    this.gl.scissor(0, Math.floor(this.backingH * OUTPUT_BOTTOM) - skip, this.backingW, this.backingH)
   }
 
   private fpsCap(): number {
@@ -443,7 +421,6 @@ export class SceneRenderer {
      * дешевле расследования, если порядок инициализации когда-нибудь изменится.
      */
     if (this.cssWidth === 0 || this.cssHeight === 0) return
-    if (this.sceneW === 0) this.allocate()
     const { sceneFbo, dropletFbo, bloomA, bloomB } = this
     if (!sceneFbo || !dropletFbo || !bloomA || !bloomB) return
 
@@ -654,7 +631,7 @@ export class SceneRenderer {
     const useLight = sheet && sheet === cache && this.floatOk && !this.lightFailed && sheet.film > 0
     if (useLight && !this.lightField) {
       try {
-        this.lightField = createFbo(gl, this.backingW, this.backingH, 'rgba32f', true, false)
+        this.lightField = createFbo(gl, this.backingW, this.backingH - this.outputOffset, 'rgba32f', true, false)
       } catch {
         this.lightFailed = true
       }
@@ -664,12 +641,11 @@ export class SceneRenderer {
     if (field && (!key || key.glass !== sheet || key.x !== lightX || key.y !== lightY ||
         key.refraction !== TUNING.refraction)) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, field.fb)
-      gl.viewport(0, 0, field.width, field.height)
-      gl.scissor(0, Math.floor(field.height * OUTPUT_BOTTOM), field.width, field.height)
+      this.outputViewport()
       const light = this.prog.light
       light.use(gl)
       light.tex(gl, 'uDroplets', dropletFbo.tex, 1)
-      light.f2(gl, 'uResolution', field.width, field.height)
+      light.f2(gl, 'uResolution', this.backingW, this.backingH)
       light.f2(gl, 'uDropTexel', 1 / this.dropW, 1 / this.dropH)
       light.f2(gl, 'uSunDirScreen', lightX, lightY)
       light.f1(gl, 'uRefraction', TUNING.refraction)
@@ -711,8 +687,7 @@ export class SceneRenderer {
 
     /* ============ 7. Финальный композит в канвас ============ */
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-    gl.viewport(0, 0, this.backingW, this.backingH)
-    gl.scissor(0, Math.floor(this.backingH * OUTPUT_BOTTOM), this.backingW, this.backingH)
+    this.outputViewport()
     gl.disable(gl.BLEND)
     // glass.frag всегда записывает RGBA, включая прозрачные углы.
     // Очистка этого же прямоугольника перед полной записью избыточна.
@@ -750,7 +725,7 @@ export class SceneRenderer {
     this.lattice.bind(gl, glass, lattice, dropletFbo.tex, 3)
     glass.f1(gl, 'uMist', dust ? -1 : mist ? 1 : 0)
     glass.f1(gl, 'uNight', night)
-    glass.f1(gl, 'uCornerRadius', TUNING.cornerRadius * Math.min(window.devicePixelRatio || 1, DPR_CAP))
+    glass.f1(gl, 'uCornerRadius', TUNING.cornerRadius * this.lastDpr)
     drawFullscreenTri(gl, this.tri)
 
     // Ближние осадки находятся перед слоем тумана.
@@ -961,19 +936,17 @@ export class SceneRenderer {
     if (now - this.lastQualityChangeAt < QUALITY_COOLDOWN_MS) return
 
     if (avgIntervalMs > target * 1.55 && this.qualityLevel < QUALITY_LEVELS.length - 1) {
-      this.qualityLevel++
       this.stableFrames = 0
       this.lastQualityChangeAt = now
-      this.applyQuality()
+      this.applyQuality(this.qualityLevel + 1)
       return
     }
     if (avgIntervalMs < target * 0.9 && this.qualityLevel > 0) {
       this.stableFrames++
       if (this.stableFrames >= 10) {
-        this.qualityLevel--
         this.stableFrames = 0
         this.lastQualityChangeAt = now
-        this.applyQuality()
+        this.applyQuality(this.qualityLevel - 1)
       }
       return
     }

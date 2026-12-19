@@ -118,11 +118,11 @@ export class Widget {
     if (node.textContent !== value) node.textContent = value
   }
 
-  animateScene(timestamp: number, wind: Wind): void {
+  animateScene(timestamp: number, wind: Wind, width: number, height: number): void {
     this.lighting.pulse(timestamp)
     this.nature.draw(timestamp, wind)
     const moving = !this.reduced.matches && this.root.dataset.theme !== 'moon'
-    this.sway.draw(moving ? wind.x : 0, moving ? wind.depth : 0, timestamp / 1000)
+    this.sway.draw(moving ? wind.x : 0, moving ? wind.depth : 0, timestamp / 1000, width, height)
     const rate = this.snowCover?.drip
     if (!rate || this.thaw.hidden || this.reduced.matches || this.root.dataset.theme === 'moon') return
     // Капля набухает на карнизе, срывается и ускоряется. Время полёта

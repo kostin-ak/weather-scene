@@ -70,14 +70,22 @@ try {
           [380, 620],
         ]) {
           renderer.resize(w, h)
+          const skip = Math.floor(h * 0.45)
+          if (canvas.height !== h - skip || canvas.width !== w) throw Error('Canvas crop')
           for (let i = 0; i < 5; i++) {
             wind.cloudX = [i * 123.4, -i * 12.3, i * 48.7]
             wind.cloudY = [-i * 65.8, i * 42.7, -i * 25.3]
             wind.dx = -i * 1733.4
             wind.dz = i * 846.72
             wind.advance(params, i, 0.1, 107, false, frame.cloudSpeed)
+            // Эталон в полном буфере без кэшей. Одинаковые координаты
+            // видимых пикселей при переносе viewport в укороченный холст.
+            canvas.height = h
+            renderer.outputOffset = 0
             render(false, i)
-            const ref = read()
+            const ref = read().subarray(4 * w * skip)
+            canvas.height = h - skip
+            renderer.outputOffset = skip
             render(true, i)
             render(true, i)
             render(true, i)
@@ -129,6 +137,25 @@ try {
               times[mode].push(Math.round(gl.getQueryParameter(q, gl.QUERY_RESULT) / batch / 1000))
             gl.deleteQuery(q)
           }
+        }
+        if (name === 'blizzard') {
+          const before = renderer.sceneFbo
+          const create = gl.createFramebuffer.bind(gl)
+          let remaining = 2
+          gl.createFramebuffer = () => (--remaining === 0 ? null : create())
+          renderer.resize(456, 744)
+          gl.createFramebuffer = create
+          if (!renderer.allocError || before !== renderer.sceneFbo || canvas.height !== 341 ||
+              renderer.stats.backingWidth !== 380) throw Error('Failed allocation changed live buffers')
+          const small = renderer.bloomA
+          renderer.resize(381, 620)
+          if (renderer.allocError || renderer.bloomA !== small || renderer.sceneFbo === before)
+            throw Error('Buffer reuse')
+          renderer.applyQuality(1)
+          renderer.resetQuality()
+          if (renderer.sceneFbo.width !== 381 || renderer.stats.qualityLevel !== 0)
+            throw Error('Quality restore')
+          render(true, 1)
         }
         const status = gl.getError()
         if (gl.getExtension('EXT_color_buffer_float') && !renderer.lattice.table)

@@ -222,7 +222,10 @@ export function createFbo(
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
 
   const fb = gl.createFramebuffer()
-  if (!fb) throw new Error('createFramebuffer returned null')
+  if (!fb) {
+    gl.deleteTexture(tex)
+    throw new Error('createFramebuffer returned null')
+  }
   gl.bindFramebuffer(gl.FRAMEBUFFER, fb)
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0)
 

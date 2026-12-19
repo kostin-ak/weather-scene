@@ -102,6 +102,7 @@ interface App {
   lastTimestamp: number
   targetAt: number | null
   poller: WeatherPoller
+  lastScale?: number
   lastUiUpdate: number
   lastCycleSwitch: number
   width: number
@@ -751,7 +752,7 @@ function updateFrame(state: App, timestamp: number): void {
   const renderer = state.renderer
   if (renderer && !state.settingsPanel?.isOpen) {
     state.wind.advance(frame.params, animTime, dt, state.devState.seed, state.reduced.matches, frame.cloudSpeed)
-    state.widget.animateScene(timestamp, state.wind)
+    state.widget.animateScene(timestamp, state.wind, state.width, state.height)
     renderer.render({
       wind: state.wind,
       angleOverride: state.devState.derivedOverrides.particleAngle,
@@ -769,6 +770,12 @@ function updateFrame(state: App, timestamp: number): void {
 
   // Подробную статистику обновляем чаще только в панели разработчика.
   if (timestamp - state.lastUiUpdate >= (state.devState.enabled ? 250 : 1000)) {
+    // WebView2 может сменить DPR без resize и без события matchMedia.
+    // Проверяем при обновлении интерфейса, не в каждом кадре.
+    if (renderer && state.lastScale !== window.devicePixelRatio) {
+      state.lastScale = window.devicePixelRatio
+      renderer.resize(state.width, state.height)
+    }
     state.lastUiUpdate = timestamp
     state.widget.update({
       lake: state.lake,
@@ -932,7 +939,9 @@ function emptySnapshot(settings: WidgetSettings): WeatherSnapshot {
 
 function observeSize(state: App, canvas: HTMLCanvasElement): void {
   const host = document.getElementById('widget') ?? canvas
-  const measure = (): void => {
+  let retry = 0
+  const measure = (attempt = 0): void => {
+    window.clearTimeout(retry)
     const r = host.getBoundingClientRect()
     const w = Math.max(1, Math.round(r.width))
     const h = Math.max(1, Math.round(r.height))
@@ -940,14 +949,16 @@ function observeSize(state: App, canvas: HTMLCanvasElement): void {
       state.frame = null
       state.width = w
       state.height = h
-      state.renderer?.resize(w, h)
+    }
+    if (state.renderer && !state.renderer.resize(w, h) && attempt < 2) {
+      retry = window.setTimeout(() => measure(attempt + 1), 1000 * (attempt + 1))
     }
   }
   measure()
   if (typeof ResizeObserver !== 'undefined') {
-    new ResizeObserver(measure).observe(host)
+    new ResizeObserver(() => measure()).observe(host)
   } else {
-    window.addEventListener('resize', measure)
+    window.addEventListener('resize', () => measure())
   }
 }
 
