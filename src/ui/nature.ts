@@ -1,24 +1,7 @@
 import type { Wind } from '../scene/wind.ts'
 import type { Nature } from '../scene/nature.ts'
 import { foliage } from './foliage.ts'
-
-// Мелкие углубления на берегу заполняются по очереди. Светлая кромка и
-// силуэты хвои остаются в том же слое, что и берег, до обновления данных.
-function pools(water: number) {
-  if (water < 0.04) return ''
-  const pool = (x: number, y: number, w: number, depth: number) =>
-    depth <= 0
-      ? ''
-      : `<g transform="translate(${x} ${y}) scale(${w * Math.sqrt(depth)} ${Math.sqrt(depth)})">
-    <path fill="#162a3c" d="M-33 0Q-33-3-5-5L11-4Q13-2 25-2T33 1Q18 7-1 6T-33 0Z"/>
-    <path fill="url(#bank-reflection)" d="M-31 0Q-27-3-8-4L12-3Q13-1 26-1T30 1Q3 9-31 0Z"/>
-    <path fill="#234460" opacity=".8" d="M-24-2l5 4 2-5 7 6 2-6 2 1 6-1ZM12-2l4 4 4-3Z"/>
-    <path d="M-24 2Q-8 6 10 4M6 0h12M-14-1h11" fill="none" stroke="#bfebff" stroke-width=".85"/>
-    <path class="pool-light" d="M-11 1H1M-9 3H-5" stroke="#ffc674" stroke-width="1.3"/>
-  </g>`
-  return `<defs><linearGradient id="bank-reflection" x2="0" y2="1"><stop stop-color="#34556e"/><stop offset="1" stop-color="#8dc2dd"/></linearGradient></defs>
-  <g class="pools">${pool(71, 291, 0.96, water)}${pool(312, 302, 0.88, (water - 0.14) / 0.86)}${pool(106, 300, 0.44, (water - 0.4) / 0.6)}</g>`
-}
+import { pools } from './puddles.ts'
 
 const blades = ['#ffbd54', '#e37939', '#ff9951', '#df5337']
 export class NatureLayer {

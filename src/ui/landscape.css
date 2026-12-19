@@ -243,4 +243,8 @@
 }
 .night .nature-still {
   opacity: 0.64;
+  --wet-sky: #7397d3;
+}
+.mist .nature-still {
+  --wet-sky: #aabccc;
 }

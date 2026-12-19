@@ -155,7 +155,16 @@ try {
     assert.doesNotMatch(probe, /NaN|ALLOCERR/)
     if (id === 'spring-orchard') await visible('.foliage-sway-right .ws-foliage-bloom')
     if (id === 'autumn-leaves') await visible('.ws-foliage-litter')
-    if (id === 'after-rain') await visible('.pools')
+    if (id === 'after-rain') {
+      await visible('.pools')
+      const shapes = await page.locator('.pools clipPath path').evaluateAll(paths =>
+        paths.map(path => path.getAttribute('d')))
+      assert.equal(new Set(shapes).size, 2)
+      await page.click('.w-house')
+      assert.equal(await page.locator('.pool-light').first().isVisible(), await page.locator('.w-root.lit').count() > 0)
+      await page.click('.w-house')
+    }
+    if (id === 'clear-noon-summer') assert.equal(await page.locator('.pools').count(), 0)
     if (['migrating-birds', 'autumn-leaves', 'spring-orchard'].includes(id)) {
       await page.waitForFunction(() => {
         const c = document.querySelector('.nature-motion')
