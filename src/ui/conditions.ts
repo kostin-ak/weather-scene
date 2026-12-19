@@ -12,6 +12,15 @@ export interface ConditionContext {
   snowfallCm: number
   snowHours?: number
   drip?: number
+  bloom?: number
+  autumn?: number
+  leafFall?: number
+  litter?: number
+  birds?: number
+  puddles?: number
+  rainfallMm?: number
+  rainHours?: number
+  heatDays?: number
 }
 
 const MAX_DEPTH = 8
@@ -64,6 +73,15 @@ const fields = {
   snowfallCm: 'number',
   snowHours: 'number',
   drip: 'number',
+  bloom: 'number',
+  autumn: 'number',
+  leafFall: 'number',
+  litter: 'number',
+  birds: 'number',
+  puddles: 'number',
+  rainfallMm: 'number',
+  rainHours: 'number',
+  heatDays: 'number',
   date: 'date',
   month: 'calendarNumber',
   day: 'calendarNumber',
@@ -291,6 +309,15 @@ function readField(field: Field, context: ConditionContext): Scalar | undefined 
     case 'snowfallCm':
     case 'snowHours':
     case 'drip':
+    case 'bloom':
+    case 'autumn':
+    case 'leafFall':
+    case 'litter':
+    case 'birds':
+    case 'puddles':
+    case 'rainfallMm':
+    case 'rainHours':
+    case 'heatDays':
       return context[field]
     default:
       return snapshot[field]

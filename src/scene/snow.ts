@@ -8,7 +8,7 @@ export interface SnowCover {
 
 export const bare: SnowCover = { roofCm: 0, branchesCm: 0, snowfallCm: 0, observedHours: 0, drip: 0 }
 
-export type SurfaceHour = { tempC: number; snowCm?: number }
+export type SurfaceHour = { tempC: number; snowCm?: number; rainMm?: number; windMs?: number }
 
 // Модель удержания свежего снега. На ветках меньше места и быстрее осыпается снег.
 // Потери считаются по градусо-часам последовательно, до следующей порции осадков.

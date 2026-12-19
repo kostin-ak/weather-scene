@@ -185,6 +185,32 @@ describe('parseOpenMeteo: прошлые семь суток', () => {
     ])
   })
 
+  it('сохраняет осадки без снега и ветер без подстановки пропусков', () => {
+    const time = Array.from({ length: 6 }, (_, i) => todayStart + (i - 4) * hour)
+    const snapshot = parseOpenMeteo(JSON.stringify({
+      utc_offset_seconds: offset,
+      current: { time: todayStart, temperature_2m: 1, wind_speed_10m: 9 },
+      hourly: {
+        time,
+        temperature_2m: [1, 2, 3, 4, 5, 6],
+        precipitation: [10, 0, 0, 0, 0, 10],
+        snowfall: [5.6, 0, 0, 0, 0, 5.6],
+        rain: [1.25, 0, null, -1, 1, 1.25],
+        showers: [0.75, 0, 1, 1, null, 0.75],
+        wind_speed_10m: [5, 0, null, -2, '', 8],
+      },
+    }), NAME)
+
+    expect(snapshot.temperatureHistory).toEqual([
+      { t: time[0], tempC: 1, snowCm: 5.6, rainMm: 2, windMs: 5 },
+      { t: time[1], tempC: 2, snowCm: 0, rainMm: 0, windMs: 0 },
+      { t: time[2], tempC: 3, snowCm: 0 },
+      { t: time[3], tempC: 4, snowCm: 0 },
+      { t: time[4], tempC: 5, snowCm: 0 },
+    ])
+    expect(snapshot.hourly[0]?.windMs).toBe(9)
+  })
+
   it('исключает значения на нижней границе, пропуски и будущие часы', () => {
     const time = [
       todayStart - 7 * day,
@@ -466,6 +492,9 @@ describe('buildOpenMeteoUrl', () => {
   it('запрашивает семь прошлых суток вместе с прогнозом', () => {
     const url = new URL(buildOpenMeteoUrl(opts))
     expect(url.searchParams.get('past_days')).toBe('7')
+    expect(url.searchParams.get('hourly')?.split(',')).toEqual(
+      expect.arrayContaining(['rain', 'showers', 'wind_speed_10m']),
+    )
     expect(url.searchParams.get('forecast_days')).toBe('7')
   })
 

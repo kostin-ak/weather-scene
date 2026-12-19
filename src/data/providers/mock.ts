@@ -46,6 +46,7 @@ export interface ScenarioCurrent {
 }
 
 export interface ScenarioFile {
+  landscapeWeek?: { month: number; meanC: number; windMs: number; rainAgo?: number }
   id: string
   /** Человекочитаемое имя для dev-панели */
   label: string
@@ -173,9 +174,14 @@ export interface ExpandOptions {
  */
 export function expandScenario(s: ScenarioFile, opts: ExpandOptions): WeatherSnapshot {
   const { lat, lon, locationName } = opts
+  const week = s.landscapeWeek
   let asOf = opts.realNow
+  if (week) {
+    const month = (week.month - 1 + (lat < 0 ? 6 : 0)) % 12
+    asOf = Date.UTC(new Date(asOf * 1000).getUTCFullYear(), month, 15, 12) / 1000
+  }
   if (typeof s.solarHour === 'number') {
-    const st = sunTimes(opts.realNow, lat, lon)
+    const st = sunTimes(asOf, lat, lon)
     asOf = st.solarNoon + (s.solarHour - 12) * 3600
   }
   // Системная зона используется в демо. Реальные провайдеры получают смещение из API.
@@ -267,6 +273,17 @@ export function expandScenario(s: ScenarioFile, opts: ExpandOptions): WeatherSna
     lon,
     locationName,
     source: 'mock',
+    ...(week ? {
+      temperatureHistory: Array.from({ length: 168 }, (_, i) => {
+        const age = 167 - i
+        return {
+          t: (Math.floor(asOf / 3600) - age) * 3600,
+          tempC: week.meanC + 4 * Math.cos(age * Math.PI / 12),
+          windMs: week.windMs,
+          rainMm: age === week.rainAgo ? 9 : 0,
+        }
+      }),
+    } : {}),
     stale: false,
 
     tempC,

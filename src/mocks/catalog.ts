@@ -78,6 +78,16 @@ function variant(
 }
 
 export const catalogScenarios: readonly ScenarioFile[] = [
+  ...([
+    ['spring-orchard','Цветение после тёплой недели',5,16,2,28,36,11],
+    ['autumn-leaves','Осенний листопад',10,7,6,40,13,16],
+    ['after-rain','Лужи после ливня',7,19,2,2,8,17],
+    ['migrating-birds','Перелётные птицы на рассвете',3,6,1,64,5,7],
+  ] as const).map(([id,label,month,meanC,windMs,rainAgo,elevation,solarHour])=>({
+    id,label,solarHour,landscapeWeek:{month,meanC,windMs,rainAgo},
+    current:{tempC:meanC+1,windMs,windDirDeg:255,humidity:.68,visibilityM:32000,cloudLow:.12,cloudMid:.15,cloudHigh:.19,cloudTotal:.26,code:1},
+    overrides:{solarElevation:elevation,solarAzimuth:solarHour<12?104:250},
+  })),
   variant(2, 'Переменная облачность', clouds, {}),
   variant(3, 'Пасмурно', clouds, {
     tempC: 11, humidity: 0.82, visibilityM: 14500, uvIndex: 1,

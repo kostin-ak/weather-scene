@@ -15,6 +15,7 @@ import {
 import { SpringBank } from './data/smoother.ts'
 import { WeatherPoller } from './data/poller.ts'
 import { daylightFactor, solarPosition } from './data/solar.ts'
+import { dormant } from './scene/nature.ts'
 import { bare } from './scene/snow.ts'
 import { lakeState, type LakeState } from './scene/lake.ts'
 import type { SceneParams, WeatherSnapshot } from './data/types.ts'
@@ -219,7 +220,7 @@ async function main(): Promise<void> {
     devState,
     springs: new SpringBank(),
     scenarioIds: allScenarios().map((s) => s.id),
-    lake: { ice: 0, hours: 0, daily: [], snow: bare },
+    lake: { ice: 0, hours: 0, daily: [], nature: dormant, snow: bare },
     snapshot: null,
     stale: false,
     error: null,
@@ -581,7 +582,8 @@ function createPoller(state: App): WeatherPoller {
         `weather ok ${snapshot.tempC.toFixed(1)}C code=${snapshot.code} src=${snapshot.source}` +
           ` hourly=${snapshot.hourly.length} daily=${snapshot.daily.length} history=${state.lake.hours} ice=${state.lake.ice.toFixed(2)}` +
           ` snowHours=${state.lake.snow.observedHours} snowCm=${state.lake.snow.snowfallCm.toFixed(1)}` +
-          ` roof=${state.lake.snow.roofCm.toFixed(1)} branches=${state.lake.snow.branchesCm.toFixed(1)}`,
+          ` roof=${state.lake.snow.roofCm.toFixed(1)} branches=${state.lake.snow.branchesCm.toFixed(1)}` +
+          ` rainHours=${state.lake.nature.rainHours} rainMm=${state.lake.nature.rainfallMm.toFixed(1)}`,
         'info',
       )
     },

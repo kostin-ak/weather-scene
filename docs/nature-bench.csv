@@ -1,0 +1,9 @@
+Scene,Light,Seconds,CPU,Core,GPU3D,FPS,FrameMs,Quality,Particles,WMO,Nature
+spring-orchard,1,8.12,0.594,14.25,0.682,30,33.3,0,0,1,0
+spring-orchard,1,8.09,0.692,16.61,0.841,30,33.3,0,0,1,1
+autumn-leaves,1,8.09,0.604,14.48,1.535,30,33.3,0,0,1,1
+autumn-leaves,1,8.08,0.314,7.54,1.486,30,33.3,0,0,1,0
+after-rain,1,8.08,0.403,9.66,1.132,30,33.3,0,0,1,0
+after-rain,1,8.09,0.306,7.34,0.874,30,33.3,0,0,1,1
+migrating-birds,1,8.09,0.145,3.48,0.914,30,33.3,0,0,1,1
+migrating-birds,1,8.07,0.169,4.07,0.804,30,33.3,0,0,1,0

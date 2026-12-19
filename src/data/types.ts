@@ -54,6 +54,10 @@ export interface WeatherSnapshot {
     tempC: number
     /** Сумма свежего снега за час перед t, см. */
     snowCm?: number
+    /** Сумма дождя и ливневых осадков за час перед t, мм воды. */
+    rainMm?: number
+    /** Скорость ветра на высоте 10 м, м/с. */
+    windMs?: number
   }>
   /** Смещение локации от UTC в секундах, из ответа API */
   tzOffsetSec: number

@@ -14,7 +14,7 @@ export class LakeDetail {
     this.dialog.className = 'lake-detail'
     this.dialog.setAttribute('aria-labelledby', 'lake-title')
     this.dialog.innerHTML = `<header><strong id="lake-title">Озеро</strong><button aria-label="Закрыть">${icon('close')}</button></header>
-      <p></p><div class="lake-days"></div><p class="lake-snow"></p><small></small>`
+      <p></p><div class="lake-days"></div><p class="lake-snow"></p><p class="lake-rain"></p><small></small>`
     this.button.onclick = () => this.dialog.showModal()
     this.dialog.querySelector('button')!.onclick = () => this.dialog.close()
     root.querySelector('.w-house')!.after(this.button, this.dialog)
@@ -54,6 +54,16 @@ export class LakeDetail {
       snow.snowfallCm.toFixed(1).replace('.', ',') +
       ' см' +
       (snow.drip > 0 ? ' · Капель' : '')
+    const rainLabel = this.dialog.querySelector<HTMLElement>('.lake-rain')!
+    const n = lake.nature
+    rainLabel.hidden = !n.rainHours || !lake.hours
+    rainLabel.textContent =
+      'Дождь за ' +
+      n.rainHours +
+      ' ч · ' +
+      n.rainfallMm.toFixed(1).replace('.', ',') +
+      ' мм' +
+      (n.puddles > 0.04 ? ' · Лужи на берегу' : '')
     this.dialog.querySelector('small')!.textContent = lake.hours
       ? 'Учтено часов за неделю · ' +
         lake.hours +

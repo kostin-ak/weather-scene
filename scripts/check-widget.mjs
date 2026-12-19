@@ -104,6 +104,8 @@ try {
   await page.fill('.scene-search input', 'метель')
   assert.equal(await page.locator('[data-scene]:visible').count(), 1)
   await page.fill('.scene-search input', '')
+  await page.click('[data-theme-id=plain]')
+  await page.click('.w-gallery')
   for (const id of scenes) {
     await page.click('[data-scene="' + id + '"]')
     await ready()
@@ -112,6 +114,32 @@ try {
     const probe = await page.evaluate(() => window.__wsProbe())
     assert.match(probe, /probe ok/)
     assert.doesNotMatch(probe, /NaN|ALLOCERR/)
+    if (id === 'spring-orchard') await visible('.ws-foliage-bloom')
+    if (id === 'autumn-leaves') await visible('.ws-foliage-litter')
+    if (id === 'after-rain') await visible('.pools')
+    if (['migrating-birds', 'autumn-leaves', 'spring-orchard'].includes(id)) {
+      await page.waitForFunction(() => {
+        const c = document.querySelector('.nature-motion')
+        return c
+          .getContext('2d')
+          .getImageData(0, 0, c.width, c.height)
+          .data.some((v) => v > 0)
+      })
+    }
+    if (id === 'autumn-leaves') {
+      const art = () => page.locator('.nature-motion').evaluate((c) => c.toDataURL())
+      const before = await art()
+      await page.waitForTimeout(250)
+      assert.notEqual(await art(), before)
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.waitForTimeout(300)
+      const paused = await art()
+      await page.waitForTimeout(280)
+      assert.equal((await art()) === paused, true)
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+      await page.waitForTimeout(280)
+      assert.notEqual((await art()) === paused, true)
+    }
     if (id.startsWith('wmo-'))
       assert.ok(probe.includes('code=' + Number(id.slice(4)) + ' '), id + ' ' + probe)
     if (['blizzard', 'clear-noon-summer', 'wet-snow-zero'].includes(id)) {
@@ -182,6 +210,8 @@ try {
     ...past.map((_, i) => (i === 142 ? 8 : 0)),
     ...times.filter((t) => t > end).map(() => 20),
   ]
+  history.hourly.rain = history.hourly.time.map((t) => (t === end - 7200 ? 2 : t > end ? 50 : 0))
+  history.hourly.showers = history.hourly.time.map((t) => (t === end - 7200 ? 1 : 0))
   history.current.temperature_2m = 1
   await page.route('**/api.open-meteo.com/**', (route) =>
     route.fulfill({
@@ -199,6 +229,7 @@ try {
   assert.equal(await page.locator('.lake-days > div').count(), 7)
   assert.match(await page.textContent('.lake-detail small'), /168 из 168/)
   assert.match(await page.textContent('.lake-snow'), /8,0 см/)
+  assert.match(await page.textContent('.lake-rain'), /168 ч · 3,0 мм · Лужи/)
   await snap('lake')
   await page.keyboard.press('Escape')
   await page.locator('.lake-detail').waitFor({ state: 'hidden' })

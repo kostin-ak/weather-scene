@@ -6,6 +6,7 @@ import { fmtClock, pressureUnitLabel, uvLabel, windUnitLabel } from '../data/uni
 import { Forecast } from './forecast.ts'
 import { Gallery } from './gallery.ts'
 import { LakeDetail } from './lake-detail.ts'
+import { NatureLayer } from './nature.ts'
 import { Lighting } from './lighting.ts'
 import { landscape } from './landscape.ts'
 import { seasonFor } from './calendar.ts'
@@ -41,6 +42,7 @@ const dateFmt = new Intl.DateTimeFormat('ru-RU', {
 export class Widget {
   private root = document.createElement('div')
   private lighting: Lighting
+  private nature: NatureLayer
   private lakeDetail: LakeDetail
   private dropFrames = [-1, -1, -1]
   private thaw: HTMLCanvasElement
@@ -53,6 +55,7 @@ export class Widget {
     this.root.className = 'w-root loading'
     this.root.innerHTML = `
       ${landscape()}
+      <canvas class="nature-motion" width="380" height="240" aria-hidden="true"></canvas>
       <div class="w-veil"></div>
       <canvas class="thaw" width="52" height="22" aria-hidden="true"></canvas>
       <header class="w-head">
@@ -81,6 +84,7 @@ export class Widget {
       <div class="w-status" role="status"><strong></strong><button>Повторить</button></div>`
     container.append(this.root)
     this.thaw = this.root.querySelector<HTMLCanvasElement>('.thaw')!
+    this.nature = new NatureLayer(this.root)
     this.lakeDetail = new LakeDetail(this.root)
     this.lighting = new Lighting(this.root)
     this.gallery = new Gallery(this.root)
@@ -112,6 +116,7 @@ export class Widget {
 
   animateLights(timestamp: number): void {
     this.lighting.pulse(timestamp)
+    this.nature.draw(timestamp)
     const rate = this.snowCover?.drip
     if (!rate || this.thaw.hidden || this.reduced.matches || this.root.dataset.theme === 'moon') return
     // Капля набухает на карнизе, срывается и ускоряется. Время полёта
@@ -162,7 +167,8 @@ export class Widget {
     this.root.classList.remove('loading')
     const local = new Date((now + s.tzOffsetSec) * 1000)
     const date = local.toISOString().slice(0, 10)
-    const { snow } = lake
+    const { snow, nature } = lake
+    this.nature.update(nature, s.windMs, s.windDirDeg, frame.params.solarElevation)
     this.gallery.update(local, {
       date: local,
       snapshot: s,
@@ -173,6 +179,7 @@ export class Widget {
       snowfallCm: snow.snowfallCm,
       snowHours: snow.observedHours,
       drip: snow.drip,
+      ...nature,
     })
     if (this.snowCover !== snow) {
       this.snowCover = snow

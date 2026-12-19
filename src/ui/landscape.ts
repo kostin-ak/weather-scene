@@ -95,6 +95,7 @@ export function landscape(): string {
         [380, 315, 144],
       ])}
     </g>
+    <g class="nature-still"></g>
     ${celebrations()}
     <g class="festive">
       <g class="tree-lights">${stringLights()}</g>

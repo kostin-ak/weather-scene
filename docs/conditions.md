@@ -59,12 +59,18 @@
 | Сезон | `season` принимает winter, spring, summer, autumn с учётом полушария |
 | Свет | `solarElevation` в градусах, `phase` принимает day от −0,833°, twilight от −6° до −0,833°, night ниже −6°. `isDay` берётся из данных погоды |
 | Лёд и снег | `ice` и `drip` от 0 до 1, `roofSnowCm` и `branchSnowCm` в см по модели, `snowfallCm` в см за доступные часы недели, `snowHours` от 0 до 168 |
+| Растения | `bloom` (цветение), `autumn` (листва на деревьях), `leafFall` (листопад), `litter` (листья на земле) от 0 до 1 |
+| Вода и тепло | `rainfallMm` (мм дождя и ливней), `rainHours` (число часов с данными, включая сухие), `puddles` (лужи от 0 до 1), `heatDays` (градусо-сутки выше +5 °C с ограничением температуры +25 °C) |
+| Птицы | `birds` от 0 до 1 оценивает условия полёта. Стая видна периодически при положительной высоте Солнца |
 | Температура | `tempC`, `feelsLikeC`, `dewPointC` в °C, `pressureHpa` в гПа, `humidity` от 0 до 1 |
 | Ветер | `windMs`, `gustMs` в м/с, `windDirDeg` в градусах |
 | Осадки | `code` WMO, `precipMmH`, `rainMmH` в мм/ч, `snowCmH` в см/ч, `precipProb`, `snowMix` от 0 до 1, `snowDepthM` и `freezingLevelM` в м или null |
 | Небо | `cloudLow`, `cloudMid`, `cloudHigh`, `cloudTotal` от 0 до 1, `visibilityM`, `uvIndex`, `shortwaveWm2`, `cape` |
 | Астрономия | `moonPhase` от 0 до 1, `sunrise`, `sunset`, `moonrise`, `moonset` в секундах Unix. Возможен null |
 | Источник | `locationName`, `lat`, `lon`, `source` (openmeteo, owm, mock, synthetic), `stale` (true/false), `asOf` в секундах Unix, `tzOffsetSec` |
+
+В примере [Прояснение после дождя](examples/after-rain.json) учитываются лужи, количество
+выпавшего дождя, текущие осадки и высота Солнца. Для проверки используйте сцену «Лужи после ливня».
 
 Для проверки полного недельного снегопада добавьте `{"field":"snowHours","op":"eq","value":168}`.
 В демонстрациях история не копится. Лёд, слой снега и капель зависят от параметров выбранной сцены.

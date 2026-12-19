@@ -1,6 +1,9 @@
 param([string]$OutFile = "$env:TEMP\weather-scene.csv", [int]$Seconds = 10,
   [switch]$CompareDrips,
+  [switch]$CompareNature,
   [string[]]$Scenes = @('clear-noon-summer','frost-clear-night','heavy-rain-windy','blizzard','fog-valley'))
+if ($CompareNature -and $CompareDrips) { throw 'Choose only one effect' }
+if ($CompareNature) { $Scenes = @('spring-orchard','autumn-leaves','after-rain','migrating-birds') }
 if ($CompareDrips) { $Scenes = @('wet-snow-zero','wet-snow-zero') }
 foreach ($id in $Scenes) {
   if ($id -cnotmatch '^[a-z0-9-]+$') { throw 'Invalid scene ID' }
@@ -46,7 +49,10 @@ try {
     foreach ($on in @(($i%2),(1-($i%2)))) {
       $display = if ($on) { 'block' } else { 'none' }
       $selector = if ($CompareDrips) { '.thaw' } else { '.light-map' }
-      if ($CompareDrips) {
+      if ($CompareNature) {
+        $selector = '.nature-still'
+        Invoke-WidgetScript "document.querySelector('.nature-motion').hidden=!$on;document.querySelector('.nature-still').style.display='$display'"
+      } elseif ($CompareDrips) {
         Invoke-WidgetScript "document.querySelector('.thaw').hidden=!$on"
       } else {
         Invoke-WidgetScript "document.querySelector('.light-map').style.display='$display'"
@@ -70,17 +76,21 @@ try {
         Core=[math]::Round($cpu*100/$elapsed,2); GPU3D=[math]::Round($gpu*100/$elapsed,3)
         FPS=$Matches[1]; FrameMs=$Matches[2]; Quality=$Matches[3]; Particles=$Matches[4]; WMO=$Matches[5]
       }
-      if ($CompareDrips) {
+      if ($CompareNature) {
+        $result.Light=1
+        $result | Add-Member -NotePropertyName Nature -NotePropertyValue $on
+      } elseif ($CompareDrips) {
         $result.Light=1
         $result | Add-Member -NotePropertyName Drips -NotePropertyValue $on
       }
-      if (!($tail -match "$display-map-newyear")) { throw 'Select the New Year theme and enable Rainmeter logging before running this test.' }
+      $theme = if ($CompareNature) { '(plain|newyear)' } else { 'newyear' }
+      if (!($tail -match "$display-map-$theme")) { throw 'Select the New Year theme and enable Rainmeter logging before running this test.' }
       $result | Export-Csv -LiteralPath $OutFile -Append -NoTypeInformation
       Write-Host ($result | ConvertTo-Json -Compress)
     }
     $i++
   }
 } finally {
-  Invoke-WidgetScript "document.querySelector('.light-map').style.removeProperty('display');if(!window.__wsBenchLit&&document.querySelector('.lit'))document.querySelector('.w-house').click();delete window.__wsBenchLit;document.querySelector('.thaw').hidden=false;window.dispatchEvent(new CustomEvent('weatherpreview',{detail:''}))"
+  Invoke-WidgetScript "document.querySelector('.light-map').style.removeProperty('display');if(!window.__wsBenchLit&&document.querySelector('.lit'))document.querySelector('.w-house').click();delete window.__wsBenchLit;document.querySelector('.nature-motion').hidden=false;document.querySelector('.nature-still').style.removeProperty('display');document.querySelector('.thaw').hidden=false;window.dispatchEvent(new CustomEvent('weatherpreview',{detail:''}))"
   foreach ($counter in $counters) { $counter.Dispose() }
 }

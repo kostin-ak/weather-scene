@@ -1,0 +1,23 @@
+{
+  "type": "rule",
+  "id": "clearing-sky",
+  "label": "Прояснение после дождя",
+  "priority": 22,
+  "when": {
+    "all": [
+      { "field": "puddles", "op": "gt", "value": 0.15 },
+      { "field": "rainfallMm", "op": "gte", "value": 2 },
+      { "field": "precipMmH", "op": "lt", "value": 0.1 },
+      { "field": "phase", "op": "eq", "value": "day" }
+    ]
+  },
+  "accent": "#9ee4e6",
+  "sky": "#4f90be",
+  "variants": [
+    {
+      "when": { "field": "solarElevation", "op": "lt", "value": 12 },
+      "sky": "#ae6588",
+      "accent": "#ffe0ad"
+    }
+  ]
+}

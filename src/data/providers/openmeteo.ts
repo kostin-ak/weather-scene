@@ -64,6 +64,8 @@ const HOURLY_FIELDS = [
   'dew_point_2m',
   'relative_humidity_2m',
   'precipitation',
+  'rain',
+  'showers',
   'snowfall',
   'precipitation_probability',
   'weather_code',
@@ -210,13 +212,16 @@ export function parseOpenMeteo(text: string, locationName: string): WeatherSnaps
   const hDew = series(hourlyRaw, 'dew_point_2m', NaN)
   const hRh = series(hourlyRaw, 'relative_humidity_2m', humidityRaw)
   const hPrecip = series(hourlyRaw, 'precipitation', 0)
+  const hRain = series(hourlyRaw, 'rain', NaN)
+  const hShowers = series(hourlyRaw, 'showers', NaN)
   const hSnow = series(hourlyRaw, 'snowfall', NaN)
   const hProb = series(hourlyRaw, 'precipitation_probability', 0)
   const hCode = series(hourlyRaw, 'weather_code', code)
   const hCloud = series(hourlyRaw, 'cloud_cover', cloudTotal * 100)
   const hCloudLow = series(hourlyRaw, 'cloud_cover_low', cloudLow * 100)
   const hVis = series(hourlyRaw, 'visibility', num(cur['visibility'], 20000))
-  const hWind = series(hourlyRaw, 'wind_speed_10m', num(cur['wind_speed_10m'], 0))
+  const hWind = series(hourlyRaw, 'wind_speed_10m', NaN)
+  const currentWindMs = num(cur['wind_speed_10m'], 0)
   const hWindDir = series(hourlyRaw, 'wind_direction_10m', num(cur['wind_direction_10m'], 0))
   const hGust = series(hourlyRaw, 'wind_gusts_10m', num(cur['wind_gusts_10m'], 0))
   const hUv = series(hourlyRaw, 'uv_index', num(cur['uv_index'], 0))
@@ -231,9 +236,15 @@ export function parseOpenMeteo(text: string, locationName: string): WeatherSnaps
     if (!Number.isFinite(t)) continue
     const hourTemperature = hTemp(i)
     const hourSnowfall = hSnow(i)
+    const hourWindMs = hWind(i)
     if (t > historyStart && t <= asOf && Number.isFinite(hourTemperature)) {
       const point: (typeof temperatureHistory)[number] = { t, tempC: hourTemperature }
       if (Number.isFinite(hourSnowfall) && hourSnowfall >= 0) point.snowCm = hourSnowfall
+      const rain = hRain(i)
+      const showers = hShowers(i)
+      const rainMm = rain + showers
+      if (rain >= 0 && showers >= 0 && Number.isFinite(rainMm)) point.rainMm = rainMm
+      if (Number.isFinite(hourWindMs) && hourWindMs >= 0) point.windMs = hourWindMs
       temperatureHistory.push(point)
     }
     if (t < todayStart) continue
@@ -255,7 +266,7 @@ export function parseOpenMeteo(text: string, locationName: string): WeatherSnaps
       // полезен, поэтому берём максимум — он ближе к «насколько серо выглядит».
       cloud: clamp01(Math.max(hCloud(i), hCloudLow(i)) / 100),
       visibilityM: Math.max(0, hVis(i)),
-      windMs: Math.max(0, hWind(i)),
+      windMs: Math.max(0, num(hourWindMs, currentWindMs)),
       windDirDeg: ((hWindDir(i) % 360) + 360) % 360,
       gustMs: Math.max(0, hGust(i)),
       code: Math.round(cc),
@@ -326,7 +337,7 @@ export function parseOpenMeteo(text: string, locationName: string): WeatherSnaps
     dewPointC,
     pressureHpa: num(cur['pressure_msl'], num(cur['surface_pressure'], 1013)),
     humidity,
-    windMs: Math.max(0, num(cur['wind_speed_10m'], 0)),
+    windMs: Math.max(0, currentWindMs),
     windDirDeg: ((num(cur['wind_direction_10m'], 0) % 360) + 360) % 360,
     gustMs: Math.max(0, num(cur['wind_gusts_10m'], num(cur['wind_speed_10m'], 0))),
     visibilityM: Math.max(0, num(cur['visibility'], 20000)),
