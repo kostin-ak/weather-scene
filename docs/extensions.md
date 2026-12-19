@@ -1,46 +1,35 @@
-# Свои сцены и оформление
+**English** | [<kbd> Русский </kbd>](ru/extensions.md)
 
-Один файл JSON в UTF-8 описывает один сценарий или тему. Скопируйте его в
-`WeatherScene\@Resources\extensions` установленного скина и обновите скин через Rainmeter.
-При работе из репозитория через junction это [та же папка](../skin/@Resources/extensions).
-Для удаления расширения уберите файл из папки и снова обновите скин.
+# Custom scenes and themes
 
-Файл можно проверить на готовом примере. Скопируйте [winter.json](examples/winter.json),
-обновите скин и найдите «Тихий снег» через поиск в галерее. Выбор демонстрации
-не меняет источник реальных данных. Если хотите видеть её постоянно, откройте настройки,
-выберите «Готовые сценарии», укажите сценарий и сохраните.
+Save one UTF-8 JSON file per theme or scene. Copy it into `WeatherScene\@Resources\extensions` and refresh the skin. A linked installation uses [this folder](../skin/@Resources/extensions). Remove the file and refresh again to uninstall.
 
-| Тип | Пример | Когда действует |
+Try [Quiet snowfall](examples/winter.json). Search the gallery for **Тихий снег** after refreshing. Previewing keeps your real data source. For persistent use select preset scenarios in Settings, pick the scene and save.
+
+| Type | Example | Activation |
 |---|---|---|
-| `rule` | [Прояснение](examples/after-rain.json) | После дождя, пока видны лужи |
-| `rule` | [Капель](examples/thaw.json) | При положительной температуре и снеге на крыше, кроме грозы |
-| `weather` | [Тихий снег](examples/winter.json) | Только при выборе сценария |
-| `day` | [Сиреневые сумерки](examples/dusk.json) | Ежедневно с 19:00 до 23:00 |
-| `month` | [Золотой октябрь](examples/october.json) | Весь октябрь |
-| `holiday` | [Звёздный вечер](examples/star.json) | Ежегодно 12 августа |
+| `rule` | [Clearing sky](examples/after-rain.json) | After rain while puddles remain |
+| `rule` | [Roof drips](examples/thaw.json) | Above freezing with roof snow, except during thunderstorms |
+| `weather` | [Quiet snowfall](examples/winter.json) | Manual scene selection |
+| `day` | [Lilac dusk](examples/dusk.json) | Daily from 19:00 until 23:00 |
+| `month` | [Golden October](examples/october.json) | Throughout October |
+| `holiday` | [Stargazing](examples/star.json) | Every August 12 |
 
-## Условия
+## Conditions
 
-[Справочник по условиям](conditions.md) объясняет, как объединять погодные и календарные признаки,
-назначать приоритеты и переключать варианты внутри одного файла. Для проверки можно использовать
-пример [Капель](examples/thaw.json) вместе со сценой «Мокрый снег, около нуля».
+[Conditions](conditions.md) combine weather and calendar tests with priorities and variants. Try the roof drips rule with the wet snow near freezing scene.
 
-## Время и приоритет
+## Time and priority
 
-В режиме «По календарю» по умолчанию применяются месяц, время суток, праздник и правила в этом порядке.
-Если два правила задают один цвет, приоритет имеет более позднее правило.
-Выбор темы вручную действует круглосуточно независимо от календаря.
-Сезон, местное время и прогноз остаются привязаны к погодным данным.
-Для живой погоды используется смещение часового пояса, которое прислал провайдер.
-В демонстрациях используется часовой пояс компьютера.
+Calendar mode applies month, hour, holiday and rule layers in that order by default. Later matches override earlier colors. A manually selected theme stays active around the clock. Seasons, time and forecast still follow weather data. Live weather uses the provider’s time offset. Demos use the computer’s time zone.
 
-## Формат темы
+## Theme format
 
 ```json
 {
   "type": "day",
   "id": "late-evening",
-  "label": "Поздний вечер",
+  "label": "Late evening",
   "from": 21,
   "to": 5,
   "sky": "#57257c",
@@ -49,37 +38,22 @@
 }
 ```
 
-Для `day` границы задаются в целых часах. Начало включено, конец исключён.
-Диапазон может переходить через полночь. Для `month` вместо этих границ укажите
-`"month": 10`, для `holiday` укажите дату в формате `"date": "10-31"`.
+`day` takes whole hours, including the start and excluding the end. It can cross midnight. Replace the hour fields with `"month": 10` for a month or `"date": "10-31"` for an annual holiday.
 
-Идентификатор темы содержит от 2 до 40 символов. Начните его со строчной латинской
-буквы, дальше допустимы строчные латинские буквы, цифры и дефис. Название в
-`label` содержит до 40 символов. Цвета записываются как `#RRGGBB`.
+Use 2 to 40 lowercase Latin letters, digits and hyphens for `id`, starting with a letter. Labels allow up to 40 characters. Use `#RRGGBB` colors.
 
-| Необязательное поле | Назначение |
+| Optional field | Effect |
 |---|---|
-| `sky` | Оттенок верхней части неба |
-| `trees` | Цвет дальнего леса |
-| `accent` | Цвет активных элементов прогноза |
-| `decor` | Встроенное оформление, например `christmas` |
-| `paths` | До 32 собственных фигур с полями `d` и `fill` |
+| `sky` | Upper sky tint |
+| `trees` | Distant forest |
+| `accent` | Active forecast controls |
+| `decor` | Built-in theme |
+| `paths` | Up to 32 shapes with `d` and `fill` |
 
-Для `decor` доступны `plain`, `newyear`, `christmas`, `hearts`, `spring`, `space`, `earth-day`, `may-day`, `moon`,
-`victory`, `country`, `school` и `halloween`.
-Параметр `d` содержит команды контура SVG длиной до 2048 символов. Начало координат
-в левом верхнем углу. Размер полотна 380 × 620, с высоты 318 начинается прогноз.
-Для небольшого рисунка подойдёт свободная часть неба справа от температуры.
-Пример звезды есть в [star.json](examples/star.json). Расширения не исполняют
-JavaScript, не загружают внешний HTML и не добавляют команды Rainmeter.
+Choose `plain`, `newyear`, `christmas`, `hearts`, `spring`, `space`, `earth-day`, `may-day`, `moon`, `victory`, `country`, `school` or `halloween` for `decor`. SVG path data `d` allows 2048 characters per shape. The 380 × 620 canvas starts at the upper left. The forecast starts at y=318. Try placing a [star](examples/star.json) right of the temperature. Files cannot execute JavaScript, load external HTML or add Rainmeter commands.
 
-## Ограничения
+## Limits
 
-В папке поддерживаются до 16 файлов по 256 КиБ. Для имён используйте латинские
-буквы, цифры, дефисы, точки и подчёркивания. Первым символом должна быть буква
-или цифра. Содержимое папки исключено из Git и из сборки пакета.
-В журнале Rainmeter строка `extensions loaded` показывает число загруженных расширений.
-В режиме `npm run dev` Vite подбирает файлы из этой же папки. В автономной браузерной
-сборке без моста Rainmeter локальный каталог недоступен.
+Use up to 16 files of 256 KiB each. Start filenames with a Latin letter or digit and use letters, digits, periods, hyphens or underscores. Git and the package exclude the folder contents. Check `extensions loaded` in the Rainmeter log. Vite reads this folder during `npm run dev`. A standalone browser build without the Rainmeter bridge cannot read local extensions.
 
-Для изменения погодных величин см. [Описание сценария погоды](weather-extension.md).
+[Weather scenario format](weather-extension.md) · [Example catalog](examples.md)

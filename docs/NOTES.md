@@ -1,376 +1,122 @@
-# Заметки по реализации
+**English** | [<kbd> Русский </kbd>](ru/NOTES.md)
 
-То, что стоит знать при доработке и чего нет в README: журнал найденных
-дефектов и измерения. Каждый дефект стоил бы часов отладки «вслепую», потому
-что все они дают обманчивые симптомы.
+# Implementation notes
 
-## Журнал дефектов
+Historical debugging notes and measurements complement the [current benchmarks](performance.md).
 
-### 1. Комментарий перед `#version` в GLSL
+## Defect log
 
-`quad.vert.glsl` начинался с двух строк комментария, затем шёл `#version 300 es`.
-GLSL требует, чтобы `#version` был строго первой строкой — любой символ перед
-ним, включая комментарий, даёт ошибку компиляции:
+### 1. GLSL version directive
+
+Two lines of comments preceded `#version 300 es` in `quad.vert.glsl`. The compiler reported both errors below. The second was a consequence of parsing without ES 3.00. The layout syntax was valid.
 
 ```
 ERROR: 0:3: '' : #version directive must occur on the first line of the shader
 ERROR: 0:6: 'layout' : syntax error
 ```
 
-Вторая строка вводит в заблуждение: синтаксис `layout(location = 0)` корректен,
-ошибка лишь следствие того, что парсер не переключился на GLSL ES 3.00.
+At the time, 81 tests in `src/scene/shaders.test.ts` covered 11 shaders, checking one first-line version directive, no BOM, precision and common includes. Otherwise a compile error required a rebuild, reload and WebView2 log check.
 
-Защита: `src/scene/shaders.test.ts` проверяет инварианты сборки всех 11
-шейдеров (81 тест) — `#version` первой строкой, ровно одна директива, отсутствие
-BOM, наличие `precision`, подмешивание `common.glsl`. Стоимость ошибки в
-рантайме слишком высока: GLSL компилируется только внутри WebView2, поэтому
-без теста единственный способ узнать о проблеме — собрать бандл, перезагрузить
-скин и прочитать лог.
+### 2. Logging failures
 
-### 2. `adapter.log` падал молча и убивал диагностику
+`void this.api.Bang(cmd).catch(() => undefined)` threw a synchronous TypeError when the bridge returned a non-promise. This happened inside error and rejection handlers, hiding the renderer constructor failure above. The private bang helper now uses try/catch and a thenable check. `rawLog()` calls `RainmeterAPI.Bang` directly. The `module eval, build <ID>` marker identifies the loaded build.
 
-```ts
-void this.api.Bang(cmd).catch(() => undefined)   // было
-```
+### 3. Cached assets
 
-Если мост возвращает не-промис, `.catch` бросает `TypeError` **синхронно**.
-Поскольку `log()` вызывается в том числе из обработчиков `error` и
-`unhandledrejection`, исключение возникало внутри самой диагностики — и
-обрабатывать его было уже некому. В логе Rainmeter наступала полная тишина
-после последней успешной строки.
+With `entryFileNames: 'assets/app.js'`, WebView2 reread index.html but served stale JS. After two debugging iterations the old BUILD_ID exposed the issue. Vite defines the ID and emits `app-[hash].js`. The WebView2 profile and cache in `%LocalAppData%\Temp\RainmeterWebView2` regenerate if removed while Rainmeter is stopped.
 
-Симптом выглядел как «приложение зависло», хотя на самом деле падал
-конструктор рендерера (дефект №1), а сообщить об этом было нечем.
+### 4. Derived values and overrides
 
-Исправление: `private bang()` с `try/catch` и явной проверкой thenable.
+Golden hour used a +4° sun with night=1, stars and night clouds because daylight was calculated before overriding elevation. Apply input overrides before deriving outputs. The daylight regression test lives in `derive.test.ts`.
 
-Вывод общий: **канал диагностики обязан быть устойчивее диагностируемого кода.**
-Поэтому параллельно добавлен `rawLog()`, который пишет напрямую через
-`RainmeterAPI.Bang`, минуя адаптер, и маркер `module eval, build <ID>`.
-
-### 3. Фиксированные имена ассетов + кэш WebView2
-
-`entryFileNames: 'assets/app.js'` приводил к тому, что после пересборки
-WebView2 отдавал старую копию из кэша. `index.html` при этом перечитывался
-и ссылался на тот же URL, поэтому внешне всё выглядело согласованно.
-
-Симптом максимально обманчивый: кажется, что новый код падает или зависает,
-хотя он просто не загрузился. Две итерации отладки ушли на проверку гипотез
-о самом коде, пока не был добавлен маркер версии сборки в лог — и он показал
-старый `BUILD_ID`.
-
-Исправление: хэш в именах (`app-[hash].js`) + `BUILD_ID` через `define` в
-vite.config. Правило: **если артефакт кэшируется, его имя обязано меняться
-при каждом изменении содержимого.**
-
-Отдельно: `%LocalAppData%\Temp\RainmeterWebView2` — профиль и кэш WebView2.
-Удаляется при остановленном Rainmeter; пересоздаётся автоматически.
-
-### 4. Несогласованность производных величин при override
-
-`daylight` — чистая функция от `solarElevation`, но вычислялась в
-`deriveTargetParams` из реальной позиции солнца, а `solarElevation`
-подменялась сценарием уже в готовом кадре. В результате сценарий
-«золотой час» рисовал солнце на высоте +4°, но с `night=1`, видимыми
-звёздами и ночной подсветкой облаков.
-
-Измерение до исправления и после:
-
-| | до | после |
-|---|---|---|
-| `daylight` | 0.00 | **1.00** |
-| `stars` | 0.49 | **0.00** |
-| `nonBlack` | 2% | **100%** |
-| `mean` luma | 0.0147 | **0.0955** |
-| top / bottom | 0.112 / 0.0003 | **0.255 / 0.029** |
-
-Исправление — порядок операций, а не частный случай:
+| Metric | Before | After |
+|---|---:|---:|
+| daylight | 0.00 | 1.00 |
+| stars | 0.49 | 0.00 |
+| nonBlack | 2% | 100% |
+| mean luma | 0.0147 | 0.0955 |
+| top / bottom | 0.112 / 0.0003 | 0.255 / 0.029 |
 
 ```
-mergeParams → applyParamOverrides(сценарий, dev-панель)
-            → buildSceneFrame (пересчёт производных, включая daylight)
-            → applyFrameOverrides (производные как «последнее слово»)
+mergeParams → applyParamOverrides (scenario and developer panel)
+            → buildSceneFrame (recompute daylight and derivatives)
+            → applyFrameOverrides (explicit derived overrides)
 ```
 
-Правило для будущих правок: **любое переопределение входа должно применяться
-до пересчёта выходов из него.** Тест на это свойство —
-`derive.test.ts > deriveTargetParams > daylight согласован с solarElevation`.
+### 5. Particle budget
 
-### 5. Инвертированный `lerp` бюджета частиц
+The probe showed `parts=220` at `precip=0.85`. Replacing `lerp(900, 220, quality)` with `lerp(220, 900, quality)` restored 900 particles at quality 1. Type checks missed this roughly fourfold discrepancy.
 
-```ts
-lerp(900, 220, quality)   // было: quality=1 → 220
-lerp(220, 900, quality)   // стало: quality=1 → 900
-```
+### 6. Frame timing
 
-Метель рисовала вчетверо меньше снега, чем задумано. Дефект не виден ни в
-логах, ни в тестах типа — только в сравнении ожидаемого и фактического числа
-частиц, которое и показал probe (`parts=220` при `precip=0.85`).
-
-### 6. Замер времени кадра вокруг draw calls
-
-```ts
-const t0 = performance.now()
-// ...все drawArrays...
-this.lastFrameMs = performance.now() - t0   // было: ~0.1 мс, fps=10000
-```
-
-`drawArrays` лишь складывает команды в очередь; реальная работа идёт на GPU
-асинхронно. Лестница автодеградации, построенная на этом замере, не
-срабатывала никогда — она была декорацией.
-
-Исправление: замер интервала между кадрами (ограничен vsync и капом, поэтому
-растягивается именно когда GPU не успевает), с отбрасыванием выбросов
-`>500 мс`, чтобы троттлинг фона не вызывал ложную деградацию.
+Subtracting `performance.now()` readings around `drawArrays` measured command submission (about 0.1 ms, 10,000 FPS). GPU work is asynchronous so automatic degradation never triggered. Measure frame intervals subject to vsync and the cap. Ignore pauses over 500 ms to avoid background throttling artifacts.
 
 ### 7. UTF-8 BOM
 
-Rainmeter читает `.ini`/`.inc` как ANSI при отсутствии BOM и портит кириллицу;
-PowerShell 5.1 не может разобрать `.ps1` без BOM. `ensure-bom.mjs` вызывается
-из `npm run build`. Расширение `.example` добавлено в список явно — иначе
-`settings.inc.example` оставался без BOM и портил настройки при копировании.
+Rainmeter can interpret BOM-less INI and INC files as ANSI. PowerShell 5.1 also has trouble with non-ASCII scripts. The build runs `ensure-bom.mjs`, explicitly including `settings.inc.example`. Bootstrap with `node scripts/ensure-bom.mjs` or `npm run bom` if scripts fail before the build.
 
-С этим связан chicken-and-egg: сами скрипты с кириллицей не запускаются, пока
-BOM не проставлен, поэтому первый прогон делается `node scripts/ensure-bom.mjs`
-вручную (или `npm run bom`).
+### 8. Encoding repair
 
-### 8. Мокбай названия локации: `ReadString` отдаёт UTF-8 как CP1251
+The bridge may decode UTF-8 as CP1251 even with BOM. Log only the repair flag because code points expose names. `core/encoding.ts` requires representable characters, fatal UTF-8 decoding, exact round-trip and a modern-script allowlist. For example, CP866 encodes Ёлка as `F0 AB AA A0`, valid UTF-8 for U+10ADA0. Round-tripping alone misses that corruption. The BMP limit retains CJK, Hangul, Arabic and Devanagari. C1 controls (0x80–0x9F) signal a separate byte-transparent repair path for emoji.
 
-Кириллица из файла настроек может исказиться при передаче через мост
-плагина даже при наличии UTF-8 BOM. В тестах это воспроизводится чтением
-байтов UTF-8 как CP1251. В журнал записывается только признак исправления
-строки. По последовательности кодов символов можно восстановить название
-населённого пункта, поэтому такие коды в журнал не передаются.
+### 9. Repeated polling
 
-Ремонт в `core/encoding.ts` самовалидирующий — четыре независимых условия:
-символ обязан существовать в кодировке; байты обязаны быть валидным UTF-8
-(fatal-декодер); round-trip через ту же кодировку обязан вернуть исходник;
-результат обязан попадать в whitelist современных письменностей.
+`if (timestamp >= state.nextPollAt) void refresh(state)` ran at 30–60 FPS while a fetch took about 0.8 seconds. Updating the deadline only after completion produced about 50 identical weather log entries per second and risked rate limits. Set an in-flight flag and move the deadline to Infinity synchronously. About 30 polls over 30 minutes then produced one request each.
 
-**Четвёртое условие не лишнее, и это главный урок.** Тест нашёл контрпример:
-«Ёлка» в cp866 даёт байты `F0 AB AA A0`, а это *валидный* UTF-8
-(четырёхбайтовая последовательность), и round-trip она тоже проходит, потому
-что отображение биективно. Без whitelist «Ёлка» превращалась в U+10ADA0.
-Round-trip проверяет обратимость таблицы, а не осмысленность текста — это
-разные свойства, и путать их нельзя.
+### 10. OpenWeatherMap parsing
 
-Граница whitelist проведена по BMP намеренно: дополнительные плоскости
-исключены целиком, именно там оказался мусорный символ. CJK, хангыль, арабица,
-деванагари включены — они в BMP, и название города ими записано быть может.
+One Call 3.0 supplies moonrise and moonset in `daily[]`. Reading `current` returned null because it only held sunrise and sunset. Tests also caught `typeof [] === 'object'` allowing arrays such as `[1,2,3]` through parseJson as a misleading zero-degree snapshot.
 
-Наблюдение, из которого вырос фикс: мокбай всегда содержит управляющие
-символы C1 (0x80–0x9F), которых в живом тексте не бывает. Это позволяет чинить
-emoji и экзотику на быстром пути, не ослабляя защиту для кириллицы.
+### 11. Star grid
 
-### 9. Шторм дублирующих запросов к API
+About 570 stars per 380 × 620 card (20% of cells at scale 68) exposed the hash grid. Reduce density roughly eightfold, keep diffraction rays for bright stars via `pow(mag, 3.0)` and widen cell jitter to 0.92.
 
-В логе — ~50 одинаковых `weather ok` за одну секунду, и так на каждом опросе.
+### 12. Dark night sky
 
-```ts
-if (timestamp >= state.nextPollAt) void refresh(state)   // tick(), 30-60 fps
-```
+At −18° solar elevation, city light pollution tinted with warm haze and boosted under solid clouds raised mean brightness from 0.0046 to 0.0172 and the visible pixel fraction from 2% to 20%.
 
-`refresh()` асинхронный, а `nextPollAt` обновлялся только после завершения
-fetch. Пока запрос летел (~0.8 с), каждый кадр запускал новый. Внешний API
-получал в 50 раз больше запросов, чем нужно — на Open-Meteo это прямой путь
-к rate limit, причём своими же руками.
+## Historical review backlog
 
-Исправлено двумя способами намеренно: флаг in-flight и немедленный увод
-`nextPollAt` в `Infinity`. Одного флага достаточно, но флаг можно забыть
-сбросить на новом пути возврата, а `Infinity` защищает и в этом случае.
+The review found 26 defects and closed 17 (553fdeb, 66e9673, e4bea56). The fixed glass highlight mismatch involved one aspect factor (1.63× at 380 × 620), rather than the 2.66× ratio obtained by comparing gradient ratios. The dot product uses individual components.
 
-Проверено: после фикса ~30 опросов подряд за 30 минут дали ровно по одному
-запросу каждый.
+### Medium priority
 
-Урок общий: **любое условие срабатывания, проверяемое в кадре, должно
-переключаться синхронно с запуском асинхронной работы**, а не по её завершении.
+- At review time dispose was unused, and geometry factories discarded buffer handles, preventing VAO and buffer cleanup on renderer recreation. Return the handles. PingPong became unused with procedural droplets.
+- The probe reads sceneFbo before droplets, bloom, glass, masking, tone mapping and sRGB. A broken glass pass or NaN uGradeTint can leave a black card despite healthy diagnostics. Check the default framebuffer after glass.
+- 17 reversed smoothstep edges remained undefined under GLSL ES 3.00 §8.3 despite common clamp behavior. Three genuine 0/0 cases were fixed. Check waning moon phases at `sky.frag:166` when sgn is negative. Consider a safe sstep helper in common.glsl.
+- RGBA16F readback with RGBA/FLOAT can fail with 0x502. Check IMPLEMENTATION_COLOR_READ_TYPE rather than guessing via floatOk. Consider HALF_FLOAT where supported.
 
-### 10. `moonrise`/`moonset` читались не из того объекта (OWM)
+### Low priority
 
-В One Call 3.0 эти поля лежат в `daily[]`, а в `current` есть только
-`sunrise`/`sunset`. Код читал их из `current`, поэтому они всегда были `null`.
-Баг не проявлялся в рантайме никак — просто сцена никогда не могла показать
-лунный день корректно. Найден тестом, а не наблюдением.
+- RenderInput dimensions were unused by render. Frame areaScale and horizonY and allocated renderer geometry used separate sources.
+- CP1251 recovery of 🌧️ Дождь round-trips but charCodeAt rejects surrogate units in 0xD800–0xDFFF. The byte-transparent test exercises another path. Consider code-point iteration and explicit emoji blocks.
+- Exhaustive CP866 checks found 633 susceptible Cyrillic pairs (Вё → ¸) and 18,113 triples without ё (рда → ठ). No failures occurred in 145 city names, 31 East Slavic and Balkan names or 27 weather terms. Only LocationName carried non-ASCII input. A dominant-script check could reduce false positives.
 
-Там же: `parseJson` принимал JSON-массив, потому что `typeof [] === 'object'`.
-Ответ вроде `[1,2,3]` (так прокси нередко оформляет ошибку апстрима) молча
-превращался в «валидный» снапшот с нулевой температурой. Показать пользователю
-0° при сломанном API хуже, чем сообщить об ошибке.
+### Minor issues
 
-### 11. Звёздное поле читалось как решётка значков
+The review found three constant color arrays allocated per frame by srgbArray and an unreachable `trueSolarTime / 4 < 0` branch after normalization to [0, 1440).
 
-~570 звёзд на карточку 380×620 (порог 20% ячеек при масштабе 68) делали
-видимой регулярную хеш-сетку, а дифракционные лучи у каждой звезды превращали
-точку света в «значок». На скриншоте это выглядело как узор из воздушных шаров.
+## Measurements
 
-Плотность снижена примерно в 8 раз, лучи оставлены только самым ярким
-(`pow(mag, 3.0)`), смещение внутри ячейки расширено до 0.92.
+Windows 11, Rainmeter 4.5.28, WebView2 plugin v0.5.2, 380 × 620, RGBA16F, L0, scale 1.0, five FBM octaves. CPU used a steady 45-second delta for `Get-Process msedgewebview2 | CPU` excluding startup.
 
-### 12. Ночное небо рисовалось чёрным прямоугольником
+| Scene | Particles | FPS | One CPU core |
+|---|---:|---:|---:|
+| blizzard | 900 | 30 | about 5.4% |
+| blizzard uncapped | 900 | about 60 | about 56% |
+| golden-hour-clear | 0 | 30 | n/a |
+| Live clear night, Open-Meteo | 0 | 30 | n/a |
 
-При солнце −18° средняя яркость кадра была 0.0046, непросвечивающих пикселей
-2%. Физически верно — и совершенно бесполезно как виджет: пользователь видит
-чёрное пятно и думает, что всё сломалось.
+The original target below 3% of one core proved unrealistic. Cloud and drop motion looked similar at 30 and 60 FPS. Set `TUNING.fpsCap` in the developer panel to 0 to remove the cap.
 
-Добавлена городская засветка, усиливающаяся сплошной облачностью (облака
-работают экраном — в пасмурную ночь небо реально светлее). Цвет берётся из
-текущей дымки с тёплым сдвигом, а не константой, поэтому остаётся согласован
-с палитрой погоды. Результат: `mean` 0.0046 → 0.0172, непросвечивающих
-пикселей 2% → 20%.
+## Rainmeter and plugin observations
 
-Это общий урок про процедурную сцену: **физическая корректность и читаемость
-не одно и то же**, и там, где они расходятся, нужен явный художественный член
-с обоснованием, а не молчаливое «так правильно».
-
-## Отложенное по итогам независимого ревью
-
-Независимое ревью всего проекта нашло 26 дефектов; 17 закрыты (коммиты
-`553fdeb`, `66e9673`, `e4bea56`). Ниже — осознанно отложенное, с причиной
-отсрочки. Это бэклог, а не список забытого: каждый пункт проверен и оценен.
-
-Одна находка ревью при проверке не подтвердилась в заявленном масштабе:
-расхождение пространств координат в спекуляре `glass.frag` реально, но
-составляет один множитель aspect (1.63× на карточке 380×620), а не
-`1/aspect²` (2.66×). Второй результат получался при сравнении отношений
-градиентов, тогда как `dot()` видит сами компоненты. Дефект исправлен.
-
-**Средний приоритет.**
-
-- `dispose()` не освобождает VAO и буферы и вообще нигде не вызывается.
-  `createFullscreenTri` и `createInstancedQuads` создают буферы и не сохраняют
-  их дескрипторы, поэтому удалить их физически нечем. `PingPong` в `gl.ts` —
-  мёртвый код с тех пор, как капли стали процедурными. Не горит: утечка
-  проявляется только при пересоздании рендерера, чего в текущем жизненном цикле
-  не происходит. Правильный фикс — возвращать буферы из фабрик.
-- `probe()` читает `sceneFbo`, то есть буфер ДО композитинга. Проходы капель,
-  bloom и стекла, маска карточки, тонмаппинг и sRGB происходят после, и ни один
-  из них не измеряется. Сломанный glass-проход или NaN в `uGradeTint` дают
-  чёрную карточку при `ok: true` и здоровой яркости в отчёте. Инструмент
-  диагностики не видит тот класс отказов, ради которого создан. Фикс — читать
-  default framebuffer после glass-прохода.
-- 17 оставшихся вызовов `smoothstep` с `edge0 >= edge1`. По GLSL ES 3.00 §8.3
-  результат не определён, но это повсеместная идиома «обратного» smoothstep,
-  работающая на всех реальных драйверах через clamp. Опасными были только три
-  случая с настоящим 0/0 — они закрыты. `sky.frag:166` переворачивается при
-  `sgn < 0`, то есть для каждой убывающей фазы луны: стоит проверить на живой
-  картинке. Общий фикс — безопасный `sstep()` в `common.glsl`.
-- `readPixels` в `probe()` использует `RGBA`/`FLOAT` для RGBA16F. Гарантированная
-  пара для float-буфера — `HALF_FLOAT`; `FLOAT` валиден только если совпадает с
-  `IMPLEMENTATION_COLOR_READ_TYPE`. Отказ здесь не чёрный экран, а вечно
-  падающий probe с `glError 0x502`. Фикс — запрашивать `IMPLEMENTATION_COLOR_READ_TYPE`
-  вместо ветвления по `floatOk`.
-
-**Низкий приоритет (латентные, типами закрыты).**
-
-- `RenderInput.width/height` мертвы: `render()` их не деструктурирует, но
-  `buildSceneFrame` использует те же значения для `areaScale` и `horizonY`,
-  а рендерер берёт размеры из `allocate()`. Два источника истины для одной
-  геометрии.
-- Репаратор кодировки не чинит строки с символами вне BMP, пришедшие через
-  CP1251: `isPlausibleText` идёт по `charCodeAt`, поэтому суррогатная пара
-  попадает в исключаемый диапазон 0xD800–0xDFFF. Проверено: «🌧️ Дождь» через
-  CP1251-мост восстанавливается в правильные байты с точным round-trip и
-  отвергается только из-за суррогатов. Тест покрывает astral-случай на
-  byte-прозрачном пути, а не на том, что наблюдается в реальности. Фикс —
-  обход по кодовым точкам плюс явный whitelist эмодзи-блоков.
-- Узкий класс ложных срабатываний репаратора существует: полным перебором
-  найдено 633 повреждаемые пары кириллических символов («Вё»→«¸») и 18113
-  трёхсимвольных комбинаций без «ё» («рда»→«ठ») через cp866. При этом на
-  реалистичном вводе повреждений нет: 0 из 145 настоящих названий городов,
-  0 из 31 восточнославянского и балканского имени, 0 из 27 русских погодных
-  слов. Поскольку не-ASCII среди читаемых настроек несёт только `LocationName`,
-  практический риск низок. Полное закрытие — отвергать результат, если его
-  письменность не совпадает с доминирующей в исходной строке.
-
-**Косметика.**
-
-- `srgbArray` в `engine.ts` выделяет три массива каждый кадр для константных
-  цветов.
-- В `solar.ts` ветка `trueSolarTime / 4 < 0` недостижима: строка выше уже
-  нормализовала значение в [0, 1440).
-
-## Измерения
-
-Машина: Windows 11, Rainmeter 4.5.28, плагин WebView2 v0.5.2.
-Окно 380×620, RGBA16F, качество L0 (полное), внутренний масштаб 1.0, 5 октав FBM.
-
-| Сценарий | Частиц | fps | CPU (одного ядра) |
-|---|---|---|---|
-| `blizzard` (худший случай) | 900 | 30 | **~5.4%** |
-| `blizzard`, без fps-капа | 900 | ~60 | **~56%** |
-| `golden-hour-clear` | 0 | 30 | — |
-| живые данные Open-Meteo, ясная ночь | 0 | 30 | — |
-
-CPU измерялся по дельте `Get-Process msedgewebview2 | CPU` на чистом интервале
-45 с в установившемся режиме (не включая загрузку).
-
-План ориентировался на «<3% одного ядра» — для процедурной сцены такого объёма
-это нереалистично. 30 fps выбран как осознанный компромисс: погода меняется
-медленно, дрейф облаков и падение капель при 30 кадрах визуально неотличимы
-от 60, а стоимость падает вчетверо. Переключается `TUNING.fpsCap` (0 = без
-ограничения) из dev-панели.
-
-## Проверенные факты о Rainmeter и плагине
-
-Не из документации, а измерениями на этой машине:
-
-- Virtual host (`HostPath=#@#`, `HostSecurity=1`, `HostOrigin=0`) даёт origin
-  `https://weatherscene`: secure context, `localStorage`, `fetch` к Open-Meteo
-  проходит (327 мс, 168 почасовых точек). На `file://` origin `null`,
-  `isSecureContext=false`, WebGL2 есть, а fetch к внешнему API и localStorage нет.
-- `@Include` внутри `[Variables]` мержит настройки; при конфликте одноимённых
-  ключей побеждает подключённый позже.
-- `RainmeterAPI.ReadString('Variables', '<имя>')` отдаёт переменные из .ini,
-  **но с искажённой кодировкой**: UTF-8 байты приходят декодированными как
-  CP1251 (см. дефект №8). Файлы при этом имеют BOM, так что дело в мосте
-  плагина, а не в файле. Чинится в `core/encoding.ts`.
-- `RainmeterAPI.ReadString` через опции меры (не `ReadStringFromSection`)
-  возвращает уже развёрнутое Rainmeter'ом значение — поэтому настройки
-  читаются как user-defined options меры `MeasureWebView`, а не через
-  `GetVariable`.
-- `RunCommand` с явным `Program=curl.exe` не идёт через cmd.exe, поэтому `&`
-  в URL безопасен; кавычки защищают и в случае cmd.
-- Rainmeter кэширует список конфигов: новый `.ini` не виден до `!RefreshApp`,
-  иначе `!ActivateConfig` отвечает «exists, but is not available».
-- **Мост плагина синхронный.** `RainmeterAPI.ReadString` возвращает строку, а
-  не промис. `await` на не-промисе безвреден, поэтому весь код, написанный как
-  `await this.api.ReadString(...)`, работает. Но `.catch()` у строки
-  отсутствует: попытка `this.api.ReadString(...).catch(() => '')` уронила
-  загрузку виджета с `TypeError: ...catch is not a function`, и скин был мёртв
-  ровно одну сборку. Обнаружено не типами (интерфейс моста объявлен слишком
-  широко), а строкой `[ws-raw] FATAL during boot` в логе Rainmeter.
-  Отсюда правило: **обёртка `try/catch`, а не `.catch()`, на любом вызове моста**.
-  Это же единственный случай за сессию, когда `rawLog` до `adapter.init`
-  оправдал своё существование — без него отказ выглядел бы как «виджет просто
-  не появился».
-- `.rmskin` **нельзя собрать скриптом**. Формат — модифицированный ZIP с
-  метаданными целостности; Rainmeter отказывается ставить обычный ZIP,
-  переименованный в `.rmskin`, и проверяет, что пакет создан именно Skin
-  Packager и не изменялся. Обход означал бы подделку подписи установщика.
-  Поэтому `scripts/package.ps1` готовит staging-каталог и печатает точные
-  значения полей пакера, а последний клик остаётся ручным.
-- Skin Packager игнорирует скрытые файлы и каталоги в root config folder —
-  этим можно пользоваться, но мы вместо этого раскладываем staging явно.
-- `Calc`-мера не умеет `Len()`; строковых функций в формулах нет вообще.
-  Признак «строка непуста» делается через `Measure=String` + `RegExpSubstitute`
-  + `Substitute="^.+$":"1","^$":"0"` — порядок замен принципиален: сначала
-  непустая строка превращается в «1», и только потом пустая в «0», иначе
-  результат первой замены съедается второй.
-- `Get-ChildItem -Recurse -Include *.ini` без `-File` возвращает и каталоги,
-  после чего `[IO.File]::ReadAllBytes` на каталоге падает с Access denied.
-- В PowerShell 5.1 `-f` — оператор форматирования, а не параметр
-  `Write-Host`; без скобок он трактуется как `-ForegroundColor` и падает.
-- В PowerShell обратная косая не экранирует кавычки (нужен backtick), поэтому
-  длинные сообщения коммитов надёжнее передавать через `git commit -F файл`.
-- `!Log` по уровню: `error` → `ERRO`, `warning`/`notice` → `WARN`, остальное → `NOTE`.
-- Банги из JS асинхронны и требуют `await`; ошибки `RunCommand` приходят через
-  `FinishAction`, а не как возвращаемое значение.
-
-Открытые вопросы по плагину, за которыми стоит следить:
-[issue #16](https://github.com/CDNSPTR/WebView2_Rainmeter_Plugin/issues/16)
-(ClickThrough общий на инстанс — обойдён одной мерой на скин),
-[#18](https://github.com/CDNSPTR/WebView2_Rainmeter_Plugin/issues/18)
-(инъекция RainmeterAPI во все фреймы — смягчена отсутствием сторонних ресурсов
-и секретов в JS),
-[#20](https://github.com/CDNSPTR/WebView2_Rainmeter_Plugin/issues/20)
-(GPU-процесс не освобождается — наблюдать на длительных сессиях).
+- Virtual hosting with `HostPath=#@#`, `HostSecurity=1` and `HostOrigin=0` produced secure `https://weatherscene` with localStorage and an Open-Meteo fetch (327 ms, 168 hours). Tested file URLs gave null origin, insecure context and WebGL2 without external fetch or storage.
+- Later `@Include` values in `[Variables]` win. `RainmeterAPI.ReadString('Variables', '<name>')` showed CP1251 corruption. Read expanded user-defined options on MeasureWebView instead of GetVariable.
+- Explicit `Program=curl.exe` avoids cmd.exe interpretation of URL ampersands. Quote URLs. Refresh configuration discovery with `!RefreshApp` before `!ActivateConfig` if a new INI exists but is unavailable.
+- ReadString returned a string synchronously. Await works but chaining catch failed with TypeError for one build. The early `[ws-raw] FATAL during boot` message revealed this despite broad bridge types. Use try/catch. Await asynchronous JS bangs. RunCommand reports failures through FinishAction.
+- A renamed ZIP fails Rainmeter integrity checks. The historical `scripts/package.ps1` workflow explicitly stages visible files and prints Skin Packager fields for manual packing. The packager ignores hidden root entries.
+- Calc lacks Len and string formulas. Use Measure=String with RegExpSubstitute and `Substitute="^.+$":"1","^$":"0"` in that order.
+- Add `-File` to `Get-ChildItem -Recurse -Include *.ini` to avoid directory ReadAllBytes errors. Parenthesize PowerShell 5.1 formatting expressions to keep Write-Host from reading -f as ForegroundColor. Use a backtick to escape quotes or `git commit -F file` for long messages.
+- Logging maps error to ERRO, warning and notice to WARN and other levels to NOTE.
+- Track [issue 16](https://github.com/CDNSPTR/WebView2_Rainmeter_Plugin/issues/16) for per-instance ClickThrough (use one measure per skin), [18](https://github.com/CDNSPTR/WebView2_Rainmeter_Plugin/issues/18) for API injection into all frames (avoid third-party content and JS secrets), and [20](https://github.com/CDNSPTR/WebView2_Rainmeter_Plugin/issues/20) for GPU process retention in long sessions.

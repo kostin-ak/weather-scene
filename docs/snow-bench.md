@@ -1,41 +1,32 @@
-# Нагрузка при оттепели
+**English** | [<kbd> Русский </kbd>](ru/snow-bench.md)
 
-[Исходные результаты](snow-bench.csv) получены в Rainmeter с WebView2 на том же компьютере
-и по [той же методике](performance.md). Каждый замер длился примерно 8 секунд.
-CPU относится ко всем логическим процессорам, 3D показывает сумму загрузки движков 3D
-для процессов Rainmeter и WebView2. FPS берётся за последние 30 кадров каждого интервала.
+# Thaw performance
 
-## Сравнение способов отрисовки
+[Raw results](snow-bench.csv) use Rainmeter with WebView2 on the [same hardware and protocol](performance.md). Intervals lasted about eight seconds. CPU covers all logical processors, 3D sums Rainmeter and WebView2 engines and FPS covers the last 30 frames.
 
-В сцене «Мокрый снег, около нуля» одновременно видны 887 частиц, новогодняя гирлянда и свет в окнах.
-Подсветка оставалась включённой. В каждой серии капель отключалась, включалась дважды и снова отключалась.
-В таблице показаны средние по двум интервалам для каждого состояния.
+## Drip rendering
 
-| Вариант | Капель | CPU, % | 3D, % | FPS |
+Wet snow near freezing, 887 particles, New Year garlands and lit windows. Lighting stayed on. Each series switched drips off, on twice and off again. Each row averages two intervals.
+
+| Implementation | Drips | CPU, % | 3D, % | FPS |
 |---|---|---:|---:|---:|
-| Три элемента | выкл | 0,437 | 1,276 | 29, 30 |
-| Три элемента | вкл | 0,497 | 1,904 | 30, 30 |
-| Один холст 52 × 22 | выкл | 0,241 | 1,105 | 30, 30 |
-| Один холст 52 × 22 | вкл | 0,293 | 1,061 | 30, 30 |
+| Three elements | off | 0.437 | 1.276 | 29, 30 |
+| Three elements | on | 0.497 | 1.904 | 30, 30 |
+| One canvas 52 × 22 | off | 0.241 | 1.105 | 30, 30 |
+| One canvas 52 × 22 | on | 0.293 | 1.061 | 30, 30 |
 
-## Сравнение сборок
+## Builds
 
-Перед отдельной проверкой капели были запущены четыре серии с морозной ночью,
-мокрым снегом и метелью. На каждую сцену приходится интервал с картой света и без неё.
-Итоговый вариант с единым холстом проверялся отдельно в таблице выше.
+Four earlier series covered a frosty night, wet snow and blizzard with and without a light map. The final shared canvas was tested separately above.
 
-| Версия | CPU, % | 3D, % |
+| Version | CPU, % | 3D, % |
 |---|---:|---:|
-| До изменений | 0,186 | 1,506 |
-| CSS-анимация | 0,383 | 2,086 |
-| Общий цикл сцены | 0,481 | 1,828 |
-| Обновление при изменении позиции | 0,294 | 1,638 |
+| Original | 0.186 | 1.506 |
+| CSS animation | 0.383 | 2.086 |
+| Scene loop | 0.481 | 1.828 |
+| Update on position change | 0.294 | 1.638 |
 
-Уровень графики во всех сериях оставался максимальным (L0). Загрузка менялась даже между запусками морозной ночи,
-где капель отсутствует. Это короткие пробы при меняющихся частотах и фоновой нагрузке.
-Разницу между сборками нельзя полностью приписать снегу.
-
-Для повторения в выбранной теме «Новый год» с включённым журналом выполните из корня проекта
+All at L0. Even dry frosty nights varied under changing background load and clocks. Snow alone cannot explain the differences. To repeat, enable logging and New Year and run from the project root.
 
 ```powershell
 ./scripts/measure-widget.ps1 -CompareDrips -Seconds 8 -OutFile "$env:TEMP/drips-$(Get-Date -Format yyyyMMdd-HHmmss).csv"

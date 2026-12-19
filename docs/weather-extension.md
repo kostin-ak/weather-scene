@@ -1,12 +1,14 @@
-# Пользовательский сценарий погоды
+**English** | [<kbd> Русский </kbd>](ru/weather-extension.md)
 
-JSON-файл содержит один сценарий. Укажите `type` со значением `weather`, уникальный `id`, название `label`, идентификатор базового сценария `base` и объект `current` с изменениями.
+# Custom weather scenarios
+
+Each JSON file defines one `weather` scenario with a unique `id`, a `label`, an existing `base` scenario and a `current` object containing changes.
 
 ```json
 {
   "type": "weather",
   "id": "river-blizzard",
-  "label": "Метель у реки",
+  "label": "River blizzard",
   "base": "blizzard",
   "current": {
     "windMs": 12,
@@ -23,10 +25,10 @@ JSON-файл содержит один сценарий. Укажите `type` 
 }
 ```
 
-Идентификатор начинается со строчной латинской буквы. В нём допустимы строчные латинские буквы, цифры и одиночные дефисы между группами символов. Максимальная длина составляет 64 символа. Название содержит от 1 до 80 символов обычного текста.
+Start the ID with a lowercase Latin letter. Use lowercase Latin letters, digits and single hyphens between words, up to 64 characters. Use 1 to 80 plain text characters for the label.
 
-В `current` можно оставить пустой объект, чтобы сохранить текущие условия базового сценария. Скорость ветра задаётся в м/с, видимость в метрах, `precipMmH` в миллиметрах водного эквивалента за час, `snowCmH` в сантиметрах свежего снега за час. Температура задаётся в градусах Цельсия. Влажность, облачность, вероятность осадков и доля снега задаются числами от 0 до 1. Поле `code` принимает поддерживаемый код WMO.
+Only change the readings you need. All other `current` values come from the base. Wind and gusts use m/s, visibility metres, temperature °C, `precipMmH` liquid equivalent mm/h and `snowCmH` fresh snow cm/h. Humidity, cloud cover, precipitation probability and snow fraction range from 0 to 1. Use a supported integer WMO `code`.
 
-Поле `solarHour` задаёт солнечное время от 0 до 24, где 12 соответствует солнечному полудню. Без него действуют часы и положение Солнца базового сценария. При явном значении `solarHour` положение Солнца рассчитывается для этого времени. Дополнительные поля `overrides.solarElevation` и `overrides.solarAzimuth` задаются в градусах и позволяют зафиксировать положение Солнца вручную.
+Optional `solarHour` ranges from 0 to 24 with noon at 12. Omitting it retains the base hour and sun position. Setting it recalculates the sun for the new hour. Explicit `overrides.solarElevation` and `overrides.solarAzimuth` in degrees take precedence.
 
-При программной загрузке передайте разобранный JSON в `registerWeather(data)` из `src/mocks/extensions.ts`. После успешной регистрации сценарий доступен по идентификатору в каталоге демо до перезапуска приложения. При повторном идентификаторе, незнакомом поле или значении вне диапазона функция сообщает об ошибке.
+For a programmatic check, pass parsed JSON to `registerWeather(data)` in `src/mocks/extensions.ts`. The demo catalog then exposes the ID until restart. Duplicate IDs, unknown fields and out-of-range values raise errors.

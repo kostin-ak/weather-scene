@@ -1,50 +1,48 @@
-# Пауза при перекрытии
+**English** | [<kbd> Русский </kbd>](ru/occlusion.md)
 
-В режиме рабочего стола WebView2 продолжал возвращать `document.visibilityState === 'visible'` даже за непрозрачным окном. Для этого случая в проекте есть дополнительная мера [WeatherVisibility](../native/visibility.cpp). Браузерная версия по-прежнему использует Page Visibility.
+# Pausing when covered
 
-## Установка для Rainmeter x64
+In Rainmeter, WebView2 can report `document.visibilityState === 'visible'` behind opaque windows. [WeatherVisibility](../native/visibility.cpp) handles this case. Browsers use Page Visibility.
 
-[Готовый установщик](https://github.com/kostin-ak/weather-scene/releases/latest/download/WeatherScene-Setup.exe) уже включает WeatherVisibility и активирует его по умолчанию. Шаги ниже нужны только для разработки.
+## Rainmeter x64 setup
 
-При работе через `scripts/link-skin.ps1` установите Visual Studio Build Tools с компонентами C++ x64 и Windows SDK. Выполните из корня проекта в PowerShell.
+The [installer](https://github.com/kostin-ak/weather-scene/releases/latest/download/WeatherScene-Setup.exe) includes and enables WeatherVisibility. For development via `scripts/link-skin.ps1`, install Visual Studio Build Tools with x64 C++ and Windows SDK. From the project root run PowerShell.
 
 ```powershell
 npm run build
 npm run visibility:install
 ```
 
-Обновите WeatherScene в Rainmeter. Скрипт собирает DLL из исходника в `build/native`, копирует её в `%APPDATA%\Rainmeter\Plugins` и включает `VisibilityMeasure=Plugin` в локальном `skin/@Resources/config/settings.inc`. Для обновления уже загруженной DLL сначала выгрузите скин. Для установки из отдельной копии перенесите DLL в каталог пользовательских плагинов и добавьте этот ключ в секцию `[Variables]` установленного скина.
+Refresh WeatherScene. The script compiles into `build/native`, copies the DLL to `%APPDATA%\Rainmeter\Plugins` and sets `VisibilityMeasure=Plugin` in local `skin/@Resources/config/settings.inc`. Unload the skin before replacing a loaded DLL. For a separate installation copy the DLL to user plugins and add that setting under `[Variables]`. To disable, set `VisibilityMeasure=Calc` and refresh. Web-only installs default to Calc.
 
-Чтобы отключить меру, укажите `VisibilityMeasure=Calc` в локальных настройках и обновите скин. Это также стандартный режим при установке только веб-части.
+## Pause conditions
 
-## Когда останавливаются кадры
+- Roughly once per second on the normal Rainmeter tick, subtract higher windows from the widget region. Even one visible strip keeps rendering. Multiple windows can cover the widget together.
+- Ignore hidden, minimized, DWM-cloaked, WS_EX_LAYERED, WS_EX_TRANSPARENT and Rainmeter windows. Some opaque overlays therefore keep rendering active. Windows geometry may miss custom transparency or rounded corners.
+- Hidden, minimized and off-monitor skins pause too. Lock and display-off notifications are handled. Monitor power applies to the session across displays.
+- While paused, coalesce Windows movement, close and stacking events. Regular checks recover missed events. No screen contents or window titles are read.
+- Rendering and UI animation stop. Textures, WebGL state and the last frame remain. Weather polling continues. Return updates clock and forecast, excluding paused time from motion, precipitation and FPS.
 
-- На штатном такте Rainmeter примерно раз в секунду мера проверяет прямоугольник виджета и окна выше него. Из оставшейся области вычитаются видимые участки окон. Если осталась хотя бы полоска, рендер продолжается. Два окна могут вместе закрыть весь виджет.
-- Скрытые, свёрнутые и скрытые DWM окна не перекрывают виджет. Окна с флагами WS_EX_LAYERED и WS_EX_TRANSPARENT, а также окна самого Rainmeter пропускаются. Это консервативное ограничение. Непрозрачный оверлей с такими флагами может оставить анимацию включённой. Нестандартные эффекты прозрачности и скругления не всегда точно описываются геометрией Windows.
-- Для свёрнутого, скрытого или находящегося за пределами мониторов скина действует та же пауза. Есть обработчики блокировки сеанса и отключения дисплея. При нескольких мониторах сигнал питания относится к сеансу.
-- Во время паузы мера подписана на события Windows о перемещении, закрытии и смене порядка окон. Одновременные уведомления объединяются. При пропуске события помогает следующая штатная проверка. Содержимое экрана и заголовки окон не читаются.
-- Рендер останавливается вместе с анимациями интерфейса. Состояние WebGL, текстуры и последний кадр остаются в памяти. Обновления погоды продолжаются по выбранному расписанию. Часы и прогноз актуализируются при возврате. Время паузы исключается из анимации, движения осадков и оценки FPS.
+## Rainmeter test
 
-## Проверка в Rainmeter
+380 × 620 blizzard with New Year lighting, L0 and 900 particles. Each interval lasted about 14 seconds without (6881154) and with the measure. An opaque nonactivating window covered the skin. We checked stacking order and kept the widget above other apps during the second series.
 
-Виджет 380 × 620, метель, новогодняя тема с подсветкой, 900 частиц, L0. Каждый интервал около 14 секунд. Измеряли виджет без дополнительной меры (6881154) и с ней. Для теста использовали непрозрачное окно без фокуса поверх скина. Проверили порядок окон в Windows. На время второй серии сам виджет размещали выше других приложений.
-
-| Состояние | Кадры до / после | CPU до / после, % | GPU 3D до / после, % | Вся плата до / после, Вт |
+| State | Frames before / after | CPU before / after, % | GPU 3D before / after, % | Whole board before / after, W |
 | --- | ---: | ---: | ---: | ---: |
-| Открыт | 424 / 424 | 0,533 / 0,465 | 0,918 / 1,724 | 37,84 / 27,45 |
-| Закрыта половина | 421 / 419 | 0,900 / 0,756 | 1,165 / 1,591 | 34,61 / 29,02 |
-| Закрыт полностью | 424 / 0 | 0,681 / 0,023 | 1,465 / 0,026 | 30,55 / 27,43 |
-| Снова открыт | 422 / 421 | 0,568 / 0,825 | 1,095 / 1,141 | 35,40 / 37,44 |
+| Visible | 424 / 424 | 0.533 / 0.465 | 0.918 / 1.724 | 37.84 / 27.45 |
+| Half covered | 421 / 419 | 0.900 / 0.756 | 1.165 / 1.591 | 34.61 / 29.02 |
+| Fully covered | 424 / 0 | 0.681 / 0.023 | 1.465 / 0.026 | 30.55 / 27.43 |
+| Revealed | 422 / 421 | 0.568 / 0.825 | 1.095 / 1.141 | 35.40 / 37.44 |
 
-[Все интервалы](occlusion.csv) и [показания видеокарты](occlusion-samples.csv). CPU и GPU 3D включают Rainmeter и дочерние процессы WebView2. CPU нормирован по всем логическим процессорам. Поле Frames считает команды рисования финального прохода в основной буфер WebGL. При паузе диагностика FPS хранит последнее активное значение. Действительное число отрисованных кадров в закрытом состоянии равно нулю.
+[Intervals](occlusion.csv) and [board samples](occlusion-samples.csv) cover Rainmeter and child WebView2 CPU and GPU 3D. CPU uses all logical processors. Frames counts final WebGL draws to the main buffer. FPS diagnostics retain the last active value even with zero frames.
 
-При полном перекрытии занятость CPU снизилась примерно на 97%, GPU 3D на 98%. Показания мощности относятся к плате целиком. Разница в 3,12 Вт не изолирует вклад виджета. При открытом окне GPU 3D во второй серии оказался выше, а после возврата выше оказался и CPU. Фоновая нагрузка различалась, например при возврате общая загрузка процессора составляла 35,42 и 78,49%. Частота GPU на открытом виджете составляла 1027 и 727 МГц. На каждый режим приходится один интервал в каждой сборке. Устойчивую разницу при видимом виджете по ним оценить нельзя.
+Full coverage reduced CPU by about 97% and GPU 3D by 98%. The 3.12 W difference includes all board activity. Visible GPU 3D increased in the second run and CPU increased on return. System CPU on return differed (35.42 vs 78.49%) and visible GPU clocks differed (1027 vs 727 MHz). One interval per state and build cannot establish a sustained visible cost.
 
-В основной серии первый кадр после открытия отправлен за 6 мс. В [десяти дополнительных пробах](occlusion-wake.csv) задержка составила от 2 до 7 мс при медиане 2,5 мс. Измеряется время от вызова скрытия тестового окна до отправки первой команды финального прохода в WebGL. Фактический показ монитором происходит позже. В первых пяти интервалах после каждого возврата были промежутки от 32 до 49 мс при медиане 33,5 мс. Проверены два непрозрачных окна вместе, зазор в один пиксель и полупрозрачное окно. Блокировку сеанса и физическое отключение дисплея в этом тесте не имитировали.
+First frame submission took 6 ms in the main run. [Ten more trials](occlusion-wake.csv) took 2 to 7 ms, median 2.5 ms, from hiding the cover to submitting the first final WebGL draw. Monitor presentation follows later. The first five frame intervals after each wake spanned 32 to 49 ms with a 33.5 ms median. Further checks included two opaque windows, a one-pixel gap and translucent cover. Session lock and physical display shutdown were not simulated.
 
-## Повторение
+## Reproduce
 
-Включите журнал Rainmeter, выведите виджет из-за остальных окон, выберите новогоднюю тему и масштаб Windows 100%. В PowerShell 7 выполните команды из корня проекта. Первая требует nvidia-smi и видеокарту NVIDIA под индексом 0. Указывайте новое имя файла для каждой серии. Вторая проверяет геометрию перекрытия и десять возвратов, не меняя погодную сцену.
+Enable logging, keep the widget visible, choose New Year and Windows scale 100%. Run PowerShell 7 from the project root. Use NVIDIA device 0 with nvidia-smi and a new output name per series for the first command. The second checks coverage geometry and ten wakes without changing scenes.
 
 ```powershell
 ./scripts/measure-widget.ps1 -CoverSuite -Seconds 14 -OutFile "$env:TEMP\cover.csv"

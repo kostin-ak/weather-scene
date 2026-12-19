@@ -1,83 +1,85 @@
-# Примеры Weather Scene
+**English** | [<kbd> Русский </kbd>](ru/examples.md)
 
-Попробуйте одну пару файлов. Первый задаёт демонстрационную погоду, второй реагирует на неё и на реальные показания с такими же условиями.
+# Weather Scene examples
 
-| Погода | Автоматическое оформление | Что увидеть |
-| --- | --- | --- |
-| [Серебряный туман](../examples/silver-mist.json) | [Перламутровый иней](../examples/frost-glow.json) | При температуре −7 °C и видимости 170 м небо в сумерках розовеет, акцент прогноза становится персиковым. Ночью он голубой. |
-| [Боковой ветер](../examples/crosswind.json) | [Шквал над водой](../examples/gust-front.json) | Дождь с запада, ветер 12 м/с с порывами до 21 м/с. У прогноза янтарный акцент. |
+Choose one pair. The weather file supplies demo readings. The matching rule also works with live weather.
 
-## Первый запуск
+| Weather | Rule | Expected result |
+|---|---|---|
+| [Silver mist](../examples/silver-mist.json) | [Pearl frost](../examples/frost-glow.json) | At −7 °C and 170 m visibility twilight adds a pink sky and peach forecast accent. At night the accent turns blue. |
+| [Crosswind](../examples/crosswind.json) | [Gust front](../examples/gust-front.json) | Rain from the west at 12 m/s with gusts to 21 m/s and amber highlights. |
 
-1. Откройте оба JSON выбранной пары на GitHub и скачайте исходные файлы кнопкой **Download raw file**. Сохраните расширение `.json`.
-2. Положите их рядом в `WeatherScene\@Resources\extensions` установленного скина. Вложенные папки не читаются.
-3. Обновите скин в Rainmeter. В правом верхнем углу виджета нажмите кнопку с картинкой. Выберите **По календарю**.
-4. Ещё раз откройте галерею, введите в поиск название погоды из первой колонки и выберите сцену. Дайте небу несколько секунд на переход. Настроенный источник данных сохранится.
-5. Нажмите **Выйти из демо**, чтобы вернуться к прогнозу. Оставьте файл правила, если хотите видеть оформление и при настоящей погоде. Для отключения уберите соответствующий JSON из папки и обновите скин.
+## First run
 
-Чтобы проверить цвет независимо от условий, выберите тему из второй колонки вручную. При этом основное условие пропускается, а условия в `variants` по-прежнему действуют. Верните **По календарю** для автоматической смены.
+1. Use **Download raw file** on both JSON files on GitHub. Keep the `.json` extension.
+2. Put them directly inside `WeatherScene\@Resources\extensions`. Subdirectories are ignored.
+3. Refresh the Rainmeter skin. Click the picture icon at the upper right and choose calendar mode.
+4. Reopen the gallery. Search for **Серебряный туман** or **Боковой ветер** and select it. Allow a few seconds for the sky transition. Your data source stays configured.
+5. Exit demo to restore the forecast. Leave the rule installed to see it with real weather. Remove its JSON and refresh to disable it.
 
-## Календарь и собственный рисунок
+Manually selecting a rule bypasses its main condition but retains `variants`. Select calendar mode again to resume automatic changes.
 
-| Файл | Тип | Особенность |
-| --- | --- | --- |
-| [Праздник фонарей](../examples/lantern-night.json) | `holiday` | Ежегодно 5 февраля с 17:30 до полуночи. Четыре SVG-контура добавляют два фонарика к встроенной гирлянде. |
-| [Синяя полночь](../examples/midnight-blue.json) | `day` | С 22:00 до 05:00. Вблизи полнолуния с 23:30 до 01:30 становится светлее. |
-| [Декабрь на льду](../examples/december-ice.json) | `month` | На весь декабрь. Палитра меняется, если лёд покрывает хотя бы 80% озера и накопился снег на крыше или ветвях. |
-| [Звёздный вечер](examples/star.json) | `holiday` | Одна звезда в небе 12 августа. |
-| [Сиреневые сумерки](examples/dusk.json) | `day` | С 19:00 до 23:00, без привязки к сезону. |
-| [Золотой октябрь](examples/october.json) | `month` | Тёплый цвет дальнего леса на весь месяц. |
+## Calendar and artwork
 
-## Погода и история за неделю
+| Theme | Type | Behavior |
+|---|---|---|
+| [Lantern night](../examples/lantern-night.json) | `holiday` | February 5 from 17:30 until midnight. Four SVG paths add two lanterns to the built-in string lights. |
+| [Midnight blue](../examples/midnight-blue.json) | `day` | 22:00 to 05:00, brighter from 23:30 to 01:30 near a full moon. |
+| [December ice](../examples/december-ice.json) | `month` | All December. Palette changes with at least 80% ice and enough snow on roof or branches. |
+| [Stargazing](examples/star.json) | `holiday` | One star every August 12. |
+| [Lilac dusk](examples/dusk.json) | `day` | 19:00 to 23:00 in any season. |
+| [Golden October](examples/october.json) | `month` | Warm distant forest throughout October. |
 
-| Файл | Когда действует | Что выбрать для проверки |
-| --- | --- | --- |
-| [Тихий снег](examples/winter.json) | Сценарий `weather` на основе WMO 73 | Найдите «Тихий снег» в поиске погоды |
-| [Сад в цвету](../examples/petal-light.json) | Весной, когда начинается цветение | «Цветение после тёплой недели» при весеннем сезоне |
-| [Медный лес](../examples/copper-grove.json) | Во время листопада или при скоплении опавших листьев | «Осенний листопад» |
-| [Перелёт на выходных](../examples/weekend-flight.json) | В субботу и воскресенье при появлении птиц и низком солнце, кроме 31 декабря и 1 января | «Перелётные птицы на рассвете» при подходящем дне недели или ручной выбор темы |
-| [Прояснение после дождя](examples/after-rain.json) | Днём после дождя при оставшихся лужах | «Лужи после ливня» |
-| [Капель](examples/thaw.json) | При плюсовой температуре и снеге на крыше, кроме грозы | «Мокрый снег, около нуля» |
+## Weather and weekly history
 
-Темы меняют палитру, рисунок и декор. Состояние озера, снег, птиц и растения рассчитывает сам виджет. Для проверки недельной истории выбирайте встроенные сцены с подготовленными наблюдениями.
+| Example | Activation | Preview |
+|---|---|---|
+| [Quiet snowfall](examples/winter.json) | `weather` based on WMO 73 | Search for Тихий снег |
+| [Petal light](../examples/petal-light.json) | Spring bloom | Orchard after a warm week during spring |
+| [Copper grove](../examples/copper-grove.json) | Falling leaves or ground litter | Autumn leaves |
+| [Weekend flight](../examples/weekend-flight.json) | Birds and low sun on weekends except December 31 and January 1 | Migrating birds at dawn on a qualifying day or select the theme manually |
+| [Clearing sky](examples/after-rain.json) | Daytime puddles after rain | Puddles after a downpour |
+| [Roof drips](examples/thaw.json) | Above freezing with roof snow outside thunderstorms | Wet snow near freezing |
 
-## Как написать своё правило
+Themes change colors, drawings and decor. The widget calculates ice, snow, birds and plants. Use built-in scenes with prepared observations for weekly history tests.
 
-В [правиле для тумана](../examples/frost-glow.json) замените порог видимости `500` на `1000`, чтобы оформление включалось раньше. Для новой копии задайте уникальные `id` и `label`. Сохраните файл в UTF-8 и обновите скин.
+## Edit a rule
 
-| Возможность | Где посмотреть |
-| --- | --- |
-| `all`, `any`, `not`, `ne`, `in`, `gt`, `gte`, `between` | [Шквал над водой](../examples/gust-front.json) |
-| `eq`, `lte`, `lt`, `priority`, `variants` | [Перламутровый иней](../examples/frost-glow.json) |
-| `time`, переход через полночь, проверка на `null` | [Синяя полночь](../examples/midnight-blue.json) |
-| Календарные исключения и дни недели | [Перелёт на выходных](../examples/weekend-flight.json) |
-| `base`, `current`, `solarHour`, `overrides` | [Серебряный туман](../examples/silver-mist.json) |
-| `paths`, `decor`, время окончания `24:00` | [Праздник фонарей](../examples/lantern-night.json) |
+Raise the visibility limit from `500` to `1000` in [frost-glow.json](../examples/frost-glow.json) for earlier activation. Assign a unique `id` and `label` to copies, save as UTF-8 and refresh.
 
-В автоматическом режиме правила накладываются друг на друга. Если они задают одно поле, большее значение `priority` получает преимущество. Для первой проверки лучше установить только выбранную пару.
+| Syntax | Example |
+|---|---|
+| `all`, `any`, `not`, `ne`, `in`, `gt`, `gte`, `between` | [Gust front](../examples/gust-front.json) |
+| `eq`, `lte`, `lt`, `priority`, `variants` | [Pearl frost](../examples/frost-glow.json) |
+| `time`, crossing midnight, `null` | [Midnight blue](../examples/midnight-blue.json) |
+| Date exclusions and weekdays | [Weekend flight](../examples/weekend-flight.json) |
+| `base`, `current`, `solarHour`, `overrides` | [Silver mist](../examples/silver-mist.json) |
+| `paths`, `decor`, `24:00` | [Lantern night](../examples/lantern-night.json) |
 
-## Настройки Rainmeter
+Automatic rules combine. Higher priority wins for shared fields. Start with one pair.
 
-Через кнопку с ползунками выберите источник, единицы измерения и интервал обновления. Для ручной настройки ниже приведены фрагменты раздела `[Variables]`. Перенесите нужные строки в существующий раздел файла `WeatherScene\@Resources\config\settings.inc`, заменив одноимённые параметры. Сохраните свои остальные настройки и обновите скин. Файлы `.inc` в папку расширений помещать не нужно.
+## Rainmeter settings
 
-| Фрагмент | Параметры |
-| --- | --- |
-| [Готовые сценарии](../examples/settings/demo.inc) | Встроенная метель, мм рт. ст. и м/с. Для своей сцены укажите её `id` в `MockScenario`, например `silver-mist`. |
-| [Симуляция](../examples/settings/simulation.inc) | Синтетические данные, гПа и км/ч. |
-| [Open-Meteo](../examples/settings/openmeteo.inc) | Опрос раз в 15 минут, гПа и м/с. |
-| [OpenWeatherMap](../examples/settings/openweather.inc) | Тариф `free`, мм рт. ст. и мили в час. Для подписки One Call замените `free` на `onecall`. |
+Open Settings to choose source, units and polling interval. Alternatively merge the desired lines into `[Variables]` in `WeatherScene\@Resources\config\settings.inc`, replacing matching keys only. Refresh the skin. Keep `.inc` files outside the extensions folder.
 
-Для реального прогноза задайте место в локальных настройках. Ключ OpenWeatherMap вводите только в установленном виджете. Не публикуйте личный `settings.inc`, кэш прогнозов и снимки экрана с личными данными.
+| Snippet | Settings |
+|---|---|
+| [Presets](../examples/settings/demo.inc) | Blizzard, mmHg and m/s. For custom scenes set `MockScenario` to their ID, such as `silver-mist`. |
+| [Simulation](../examples/settings/simulation.inc) | Synthetic data, hPa and km/h. |
+| [Open-Meteo](../examples/settings/openmeteo.inc) | Every 15 minutes, hPa and m/s. |
+| [OpenWeatherMap](../examples/settings/openweather.inc) | `free`, mmHg and mph. Use `onecall` for a One Call subscription. |
 
-## Проверка файлов
+Configure live locations locally. Enter OpenWeatherMap credentials only in the installed widget. Keep personal settings, caches and identifying screenshots private.
 
-Если вы работаете с исходниками, выполните команды из корня проекта после установки зависимостей.
+## Validate files
+
+After installing dependencies, run from the project root.
 
 ```sh
 npm run check:extensions -- examples/silver-mist.json examples/frost-glow.json
 npm run check:extensions -- examples docs/examples
 ```
 
-Вторая команда проверяет все 16 JSON. Это предел количества расширений на одну установку. Максимальный размер одного файла составляет 256 КиБ. Валидатор проверяет структуру и условия без изменения скина.
+The second command checks all 16 JSON files, the installation limit. Each can be up to 256 KiB. Validation checks structure and conditions without changing the skin.
 
-[Формат тем](extensions.md) · [Справочник условий](conditions.md) · [Формат погодных сценариев](weather-extension.md)
+[Themes](extensions.md) · [Conditions](conditions.md) · [Weather](weather-extension.md)

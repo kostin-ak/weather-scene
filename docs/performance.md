@@ -1,263 +1,231 @@
-# Нагрузка Weather Scene в Rainmeter
+**English** | [<kbd> Русский </kbd>](ru/performance.md)
 
-Измерения выполнены на системе с 24 логическими процессорами и дискретной видеокартой NVIDIA.
-Скин работал через WebView2 и ANGLE Direct3D 11 при размере 380 × 620, с ограничением 30 кадров/с.
-Во всех строках последнего прогона уровень качества L0. В ливне и метели использовалось 900 частиц.
+# Weather Scene performance in Rainmeter
 
-Замеры основного прогона сделаны до добавления семидневной истории. В тестовых сценах по-прежнему используется температура кадра.
+24 logical CPUs, discrete NVIDIA GPU, WebView2 with ANGLE Direct3D 11, 380 × 620 at 30 FPS. Final runs used L0 with 900 particles in downpours and blizzards. The original baseline predates seven-day history. Tests still use frame temperature. See [snow and drips](snow-bench.md).
 
-Дополнительно см. [нагрузку при снегопаде и капели](snow-bench.md).
+## Window occlusion
 
-## Перекрытие окна
+[Rendering pauses, board power and wake latency](occlusion.md) have separate tests.
 
-[Остановка рендера, энергопотребление и задержка пробуждения](occlusion.md) измерены отдельно в Rainmeter.
+## Rainmeter composition
 
-## Композиция в Rainmeter
+### Where time went
 
-### Где уходило время
+Earlier WebGL tests ran 64-frame batches without UI. Windows 3D counters include Rainmeter and its WebView2 children, including layer output. DWM runs separately. Identical commands can take different times at different clocks. Utilization measures neither work count nor power.
 
-Предыдущий тест WebGL выполнял серии из 64 кадров без интерфейса. Счётчики Windows в Rainmeter суммируют время движков 3D для Rainmeter и его дочерних процессов WebView2. Сюда входит работа по выводу слоёв. Отдельный процесс диспетчера окон Windows (DWM) не включён. При изменении частоты GPU одинаковые команды могут занимать разное время. Процент занятости сам по себе не показывает ни число операций, ни мощность.
+[Two blizzard experiments](composition-layers.csv) used [4a57ae1](https://github.com/kostin-ak/weather-scene/commit/4a57ae1). Changing CSS visibility kept WebGL active even when hidden. GPU 3D measured 1.211% with canvas only, 2.440% with UI only and 0.875% with both hidden. Full readings were 2.285% and 2.419% at start and end. Compositor behavior and clocks changed, preventing simple subtraction.
 
-На сборке [4a57ae1](https://github.com/kostin-ak/weather-scene/commit/4a57ae1) провели [две диагностические серии](composition-layers.csv) в метели. В первой меняли только CSS-видимость. WebGL продолжал выполнять команды, в том числе при невидимом холсте. При скрытом интерфейсе и видимом холсте счётчик показал 1,211% против 2,285 и 2,419% в начале и конце серии. При скрытом холсте и видимом интерфейсе получили 2,440%, при обоих скрытых слоях 0,875%. Стоимость слоёв нельзя вычислить простым вычитанием, так как меняются и работа композитора, и частота GPU.
+The second run measured 2.567 / 2.639 / 1.502 / 1.703 / 2.653% in full, shadow, grove, static and full modes. Shadow disabled filters, grove stopped trees and static combined both with fixed light opacity. [Temporary diagnostic samples](composition-layers-samples.csv).
 
-Во второй серии в порядке full, shadow, grove, static, full получили 2,567 / 2,639 / 1,502 / 1,703 / 2,653%. Режим shadow отключал фильтры, grove останавливал движение елей, static совмещал обе меры и фиксировал непрозрачность карты света. Эти временные стили использовали только для диагностики. [Телеметрия диагностических серий](composition-layers-samples.csv).
+### Changes
 
-### Что изменилось
+- Four 168 × 200 groups move independently of the shared SVG. The browser reuses rasterized branches, snow, lights and glow as wind changes.
+- At DPR 1 the canvas and highlight map shrink from 620 to 341 rows. A shifted viewport preserves precipitation, refraction and reflections. Removing 279 covered rows saves 1.62 MiB per RGBA32F map and about 0.40 MiB per RGBA8 buffer. Total process memory was not measured.
+- Resize reuses compatible textures and keeps previous buffers if allocation fails. Only changed noise bands update for clouds and fog.
+- After three seconds of warmup a five-second Edge blizzard trace recorded 152 Paint and 304 RasterTask events for 4a57ae1 versus zero of each. WebGL and composition continued at 30 FPS, L0 and 900 particles. Run `node scripts/profile-composition.mjs path/to/old/dist skin/@Resources/dist`.
+- Across 40 pairs at 320 × 541 and 380 × 620, full uncached and cropped cached WebGL frames matched in alpha. Maximum RGB differences were 2/255 in blizzards and 1/255 elsewhere. SVG and text have separate tests.
 
-- Четыре группы елей вынесены из общего SVG в отдельные блоки размером 168 × 200 при стандартном размере виджета. Браузер может повторно использовать растровое изображение каждой группы при покачивании. Сохранились ветки, снежные шапки, гирлянды, свечение и зависимость от ветра.
-- При DPR 1 холст и карта бликов стали высотой 341 вместо 620 пикселей. Сдвиг viewport сохраняет координаты осадков, преломления и отражений. Под непрозрачной панелью больше не выделяется 279 строк. Экономия для одной карты RGBA32F составляет 1,62 МиБ, для одного буфера RGBA8 около 0,40 МиБ. Общий объём памяти процессов не измерялся.
-- Текстуры промежуточных проходов с подходящими размерами переиспользуются при изменении окна. Ошибка выделения нового комплекта оставляет старый комплект рабочим. При сдвиге облаков или тумана обновляются только изменившиеся полосы таблицы шума.
-- В Edge после трёх секунд прогрева за пять секунд метели у 4a57ae1 было 152 события Paint и 304 RasterTask, у новой версии 0 и 0. В обеих версиях 30 кадров/с на L0 и 900 частиц. Это события трассировки Chromium за короткий интервал. WebGL и сборка слоёв продолжали работать. Воспроизведение через `node scripts/profile-composition.mjs путь/к/старому/dist skin/@Resources/dist`.
-- В 40 парах кадров WebGL на размерах 320 × 541 и 380 × 620 сравнили полный буфер без кэшей с укороченным и кэшированным. Альфа совпала, максимальная разница каналов RGB составила 2 из 255 в метели и 1 в остальных сценах. SVG и текст проверяются отдельно.
+### Three builds
 
-### Повторное сравнение трёх сборок
+Two 23-second runs per scene compared [1a366f7](https://github.com/kostin-ak/weather-scene/commit/1a366f7) (prev), 4a57ae1 (base) and new layers with cropping before the scale fix (new). Equal-weight intervals ran in order baseA, prevA, newA, newB, prevB, baseB.
 
-В двух сериях по 23 секунды на сцену проверили [1a366f7](https://github.com/kostin-ak/weather-scene/commit/1a366f7) (prev), 4a57ae1 (base) и промежуточную сборку с новым размещением елей и обрезкой холста (new). Последняя предшествовала исправлению смены масштаба. Порядок прогонов baseA, prevA, newA, newB, prevB, baseB. Результаты усреднены с одинаковым весом всех интервалов.
-
-| Сборка | CPU, % | GPU 3D, % | Частота, МГц | Вся плата, Вт |
+| Build | CPU, % | GPU 3D, % | Clock, MHz | Whole board, W |
 | --- | ---: | ---: | ---: | ---: |
-| 1a366f7 | 0,592 | 2,240 | 790 | 28,51 |
-| 4a57ae1 | 0,553 | 2,325 | 805 | 27,55 |
-| Новые слои | 0,783 | 1,718 | 839 | 28,74 |
+| 1a366f7 | 0.592 | 2.240 | 790 | 28.51 |
+| 4a57ae1 | 0.553 | 2.325 | 805 | 27.55 |
+| New layers | 0.783 | 1.718 | 839 | 28.74 |
 
-Между двумя старыми версиями разрыв по GPU 3D составил 0,085 п.п. В прежнем тесте он достигал 0,420 п.п. При обратном порядке запуска в серии B разница даже сменила знак (2,263% у prevB и 2,199% у baseB). Эти измерения не позволяют приписать весь прежний рост ни шейдерам, ни одному конкретному механизму WebView2. Дорогая перерисовка елей была в обеих старых версиях.
+The older GPU gap was 0.085 percentage points versus 0.420 previously. Reversing order flipped the sign (prevB 2.263%, baseB 2.199%). Neither shaders nor one WebView2 feature can be singled out. Both versions repainted trees.
 
-В первой серии на новых слоях загрузка CPU виджетом выросла до 0,902%. В ходе этой серии отдельная проверка общей загрузки процессора показала 99%. У самой 4a57ae1 загрузка CPU между прогонами изменилась с 0,382 до 0,724%. В этих условиях невозможно выделить эффект от смены сборки по одному прогону. [Все 24 интервала](composition-history.csv) и [телеметрия](composition-history-samples.csv) сохранены. Столбец SystemCPU появился с прогона prevB.
+New layers reached 0.902% CPU in A while a system sample reached 99%. Even 4a57ae1 varied from 0.382 to 0.724%. Single runs cannot isolate the change. [24 intervals](composition-history.csv) and [samples](composition-history-samples.csv). SystemCPU starts with prevB.
 
-### Проверка итоговой сборки
+### Final comparison
 
-По два прогона на версию в порядке 4a57ae1, итоговая, итоговая, 4a57ae1. По 16 секунд на каждую сцену с включённой подсветкой в новогодней теме. Во всех интервалах записывалась общая загрузка CPU (SystemCPU). [16 интервалов](composition-final.csv) и [показания платы](composition-final-samples.csv).
+Two runs per version in order 4a57ae1, final, final, 4a57ae1. Each scene ran for 16 seconds with New Year lights and SystemCPU recording. [16 intervals](composition-final.csv) and [board readings](composition-final-samples.csv).
 
-| Сцена | CPU до, % | CPU после, % | GPU 3D до, % | GPU 3D после, % | Весь CPU до, % | Весь CPU после, % |
+| Scene | CPU before, % | CPU after, % | GPU 3D before, % | GPU 3D after, % | System CPU before, % | System CPU after, % |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Метель | 0,445 | 0,318 | 2,231 | 1,531 | 15,07 | 9,29 |
-| Ливень | 0,486 | 0,395 | 2,027 | 1,288 | 8,67 | 11,91 |
-| Туман | 0,433 | 0,399 | 1,892 | 1,355 | 14,88 | 16,34 |
-| Изморозь | 0,583 | 0,397 | 1,873 | 1,523 | 16,86 | 7,83 |
-| Среднее | 0,487 | 0,377 | 2,005 | 1,424 | 13,87 | 11,34 |
+| Blizzard | 0.445 | 0.318 | 2.231 | 1.531 | 15.07 | 9.29 |
+| Downpour | 0.486 | 0.395 | 2.027 | 1.288 | 8.67 | 11.91 |
+| Fog | 0.433 | 0.399 | 1.892 | 1.355 | 14.88 | 16.34 |
+| Rime | 0.583 | 0.397 | 1.873 | 1.523 | 16.86 | 7.83 |
+| Mean | 0.487 | 0.377 | 2.005 | 1.424 | 13.87 | 11.34 |
 
-Средняя частота GPU изменилась с 905,58 до 967,10 МГц, мощность всей платы с 32,86 до 34,35 Вт. Снижение энергопотребления не подтверждено. Средняя занятость 3D снизилась на 29%, CPU примерно на 23%. В первой паре средняя занятость GPU была близкой (1,678 и 1,686%), во второй отличалась сильнее (2,333 и 1,162%). При двух повторах и разном фоне эти числа дают ориентир для данной машины. В итоговой сборке шесть показаний 30 кадров/с и два по 29 (ливень и туман), в 4a57ae1 пять по 30, два по 29 и одно 28. Во всех интервалах L0, 900 частиц в метели и ливне.
+GPU clock rose from 905.58 to 967.10 MHz and board power from 32.86 to 34.35 W. Energy savings remain unconfirmed. Mean GPU 3D fell 29% and CPU about 23%. GPU means were close in pair one (1.678 and 1.686%) and further apart in pair two (2.333 and 1.162%). Two repeats under variable load give a machine-specific estimate. Final FPS readings were six at 30 and two at 29 (rain and fog), versus five at 30, two at 29 and one at 28.
 
-### Как повторить
+### Reproduce
 
-На каждой сборке выберите новогоднюю тему и включите журнал Rainmeter. Используйте новый путь для каждой серии. В режиме `-IsolateLayers` видимость интерфейса и сцены временно меняется. После теста скрипт возвращает виджет к текущей погоде.
+Enable logging, choose New Year and use fresh filenames. `-IsolateLayers` temporarily changes UI and canvas visibility. Live weather returns after testing.
 
 ```powershell
 ./scripts/measure-widget.ps1 -CompositionSuite -Seconds 16 -OutFile "$env:TEMP\run.csv"
 ./scripts/measure-widget.ps1 -IsolateLayers -Seconds 9 -OutFile "$env:TEMP\layers.csv"
 ```
 
-Скрипт требует доступные счётчики GPU Engine и NVIDIA под индексом 0 с поддержкой показаний мощности. Один процесс `nvidia-smi` опрашивает плату каждые 500 мс. В расчёт входят отсчёты по меткам времени внутри каждого интервала. BoardW и BoardGPU относятся ко всей видеокарте, в том числе к фоновым приложениям. CPU нормирован на 24 логических процессора. FPS и уровень качества считываются в конце интервала.
+Requires GPU Engine counters and NVIDIA device 0 with power reporting. One `nvidia-smi` process samples every 500 ms. Only timestamps inside each interval count. BoardW and BoardGPU include all apps. FPS and quality are end readings.
 
-## Освещение и погодные эффекты
+## Lighting and weather effects
 
-### Итоговая сборка
+### Final build
 
-Сравнили с 1a366f7 на новогодней теме с подсветкой. В первой паре прогонов сначала запускали исходную сборку, во второй сначала запускали итоговую. Каждый прогон содержал четыре сцены по 15 секунд. В таблице среднее двух интервалов для каждой сцены. CPU приведён относительно всех 24 логических процессоров.
+Compared with 1a366f7 under New Year lights. Two pairs reversed the starting version. Four scenes ran for 15 seconds each twice. CPU spans 24 logical processors.
 
-| Сцена | CPU до, % | CPU после, % | GPU 3D до, % | GPU 3D после, % |
+| Scene | CPU before, % | CPU after, % | GPU 3D before, % | GPU 3D after, % |
 | --- | ---: | ---: | ---: | ---: |
-| Метель | 0,610 | 0,500 | 2,284 | 3,098 |
-| Ливень | 0,789 | 0,633 | 1,770 | 2,330 |
-| Туман | 0,585 | 0,607 | 1,821 | 2,378 |
-| Изморозь | 0,588 | 0,514 | 2,446 | 2,195 |
-| Среднее | 0,643 | 0,563 | 2,080 | 2,500 |
+| Blizzard | 0.610 | 0.500 | 2.284 | 3.098 |
+| Downpour | 0.789 | 0.633 | 1.770 | 2.330 |
+| Fog | 0.585 | 0.607 | 1.821 | 2.378 |
+| Rime | 0.588 | 0.514 | 2.446 | 2.195 |
+| Mean | 0.643 | 0.563 | 2.080 | 2.500 |
 
-Средняя загрузка CPU снизилась с 0,643 до 0,563%, при этом в тумане она выросла на 0,022 п.п. Средняя занятость GPU 3D выросла с 2,080 до 2,500%, а средняя частота снизилась с 918 до 771 МГц. В первой паре занятость изменилась с 1,959 до 2,686%, во второй с 2,201 до 2,314%. Влияние частоты отдельно не установлено. Все замеры на L0, в ливне и метели по 900 частиц. В первом прогоне итоговой сборки в ливне зафиксировано 29 кадров/с, в остальных 15 точках по 30.
+Fog CPU rose 0.022 percentage points. GPU clock fell from 918 to 771 MHz. GPU use changed from 1.959 to 2.686% and 2.201 to 2.314%. Clock effects were not isolated. The first final downpour reached 29 FPS, the other 15 samples 30. [Intervals](effects-final.csv) and [samples](effects-final-samples.csv) use the command below with `-Seconds 15`. Variation prevents a consistent GPU savings claim.
 
-[Все интервалы](effects-final.csv) и [короткие выборки](effects-final-samples.csv) получены командой из следующего раздела с параметром `-Seconds 15`. Разброс между прогонами велик. Эти данные не подтверждают стабильного снижения загрузки GPU в Rainmeter.
+Edge WebGL alone against 1a366f7 alternated 64-frame batches between two contexts at 380 × 620. GPU medians cover 12 warm batches via `EXT_disjoint_timer_query_webgl2`. Counts cover 21 WebGL methods for drawing, state and parameters in one warm frame, excluding UI and composition.
 
-Отдельно в Edge сравнили только WebGL при 380 × 620. В двух контекстах попеременно выполняли серии по 64 кадра. В таблице медиана времени GPU на кадр по 12 сериям после прогрева, полученная через `EXT_disjoint_timer_query_webgl2`. Вызовы подсчитаны для 21 метода WebGL в одном кадре после прогрева, включая рисование, переключения состояния и передачу параметров. Этот разовый тест с исходниками 1a366f7 не включает интерфейс и композицию окна.
-
-| Сцена | Вызовы до | Вызовы после | GPU до, мкс | GPU после, мкс |
+| Scene | Calls before | Calls after | GPU before, µs | GPU after, µs |
 | --- | ---: | ---: | ---: | ---: |
-| Метель | 77 | 48 | 120,5 | 92,5 |
-| Ливень | 108 | 63 | 121,5 | 99,5 |
-| Туман | 81 | 49 | 91 | 69,5 |
-| Изморозь | 81 | 49 | 95,5 | 82 |
+| Blizzard | 77 | 48 | 120.5 | 92.5 |
+| Downpour | 108 | 63 | 121.5 | 99.5 |
+| Fog | 81 | 49 | 91 | 69.5 |
+| Rime | 81 | 49 | 95.5 | 82 |
 
-### Промежуточная сборка
+### Intermediate build
 
-Эта серия предшествовала повторному использованию VAO и удалению лишних настроек при отрисовке брызг. В [дополнительном прогоне по 25 секунд](effects-repeat.csv) CPU при изморози снизился с 0,984 до 0,821%, а в ливне вырос с 0,749 до 0,847%. Сохранены [выборки повторного прогона](effects-repeat-samples.csv).
+Before VAO reuse and removing redundant splash settings, a [25-second repeat](effects-repeat.csv) showed rime CPU falling from 0.984 to 0.821% and rain rising from 0.749 to 0.847%. [Repeat samples](effects-repeat-samples.csv).
 
-Исходная версия [1a366f7](https://github.com/kostin-ak/weather-scene/commit/1a366f7) и промежуточная сборка чередовались в Rainmeter. Для каждой версии проведено два прогона четырёх сцен, по 12 секунд на сцену за прогон. Подсветка включена, тема новогодняя. Таблица показывает среднее двух измерений по сцене, последний ряд даёт равный вес всем четырём сценам.
+[1a366f7](https://github.com/kostin-ak/weather-scene/commit/1a366f7) and the intermediate build alternated twice each with New Year lights. Each scene ran for 12 seconds per run. Means weight scenes equally.
 
-| Сцена | CPU до, % | CPU после, % | GPU 3D до, % | GPU 3D после, % |
+| Scene | CPU before, % | CPU after, % | GPU 3D before, % | GPU 3D after, % |
 | --- | ---: | ---: | ---: | ---: |
-| Метель | 0,573 | 0,490 | 2,410 | 2,284 |
-| Ливень | 0,478 | 0,518 | 2,497 | 1,807 |
-| Туман | 0,549 | 0,532 | 2,096 | 1,648 |
-| Изморозь | 0,570 | 0,601 | 1,905 | 1,852 |
-| Среднее | 0,542 | 0,535 | 2,227 | 1,898 |
+| Blizzard | 0.573 | 0.490 | 2.410 | 2.284 |
+| Downpour | 0.478 | 0.518 | 2.497 | 1.807 |
+| Fog | 0.549 | 0.532 | 2.096 | 1.648 |
+| Rime | 0.570 | 0.601 | 1.905 | 1.852 |
+| Mean | 0.542 | 0.535 | 2.227 | 1.898 |
 
-Все 16 контрольных точек показали 30 кадров/с при L0. В метели и ливне по 900 частиц. Средняя загрузка CPU в пределах разброса осталась примерно той же. Для ливня и изморози в основной серии прирост составил 0,040 и 0,031 п.п. соответственно.
+All 16 readings reached 30 FPS at L0 with 900 rain or snow particles. Mean CPU stayed within variability, rising 0.040 and 0.031 percentage points in rain and rime. GPU 3D fell 14.8% while clocks rose from 844 to 924 MHz. Equally weighting 13 shared frequencies with at least three samples per version gave 2.253% and 2.036%. Scene proportions may differ.
 
-Средняя занятость GPU 3D уменьшилась на 14,8%. В промежуточной сборке видеокарта работала в среднем на 924 МГц против 844 МГц в исходной. При сравнении коротких выборок на 13 общих частотах с тремя и более наблюдениями для каждой версии и одинаковым весом каждой частоты получили 2,253% и 2,036%. В этом сравнении доля каждой погодной сцены на конкретной частоте может отличаться, поэтому результат ориентировочный.
+Reproduce [intervals](effects-bench.csv) and [clock samples](effects-samples.csv) with `./scripts/measure-widget.ps1 -EffectsSuite -Seconds 12 -OutFile "$env:TEMP\effects.csv"`. Enable logging, New Year and NVIDIA device 0 with nvidia-smi. Use fresh paths. Clocks may vary after initial readings. 3D counters do not measure energy.
 
-[Результаты интервалов](effects-bench.csv) и [короткие выборки с частотой GPU](effects-samples.csv) воспроизводятся командой `./scripts/measure-widget.ps1 -EffectsSuite -Seconds 12 -OutFile "$env:TEMP\effects.csv"` в каждой активной сборке. Включите журнал Rainmeter, выберите новогоднее оформление и укажите новое имя файла для каждого прогона. Нужна утилита nvidia-smi с видеокартой виджета под индексом 0. Частота считывается в начале короткой выборки и может изменяться в её пределах. Счётчики 3D измеряют занятость движков Rainmeter и дочерних процессов WebView2. Эти данные не показывают энергопотребление.
+### Cached data
 
-### Что сохраняется между кадрами
+- Sky behind clouds and slopes share a pass on open and frozen water. Water and partial ice update below shore.
+- Static glass stores refraction offset, vertical gradient and highlight in RGBA32F. Dew, frost, size, refraction or light direction changes invalidate it. Rain, unsupported formats and allocation failures use direct computation.
+- Three fog octaves share the cloud atlas. Stationary drops skip trails and dry glass skips dew.
+- Lighting and fog storage added up to 4.02 MiB over 1a366f7 at 380 × 620 and DPR 1. The separate cabin map needs 160 × 80 without string lights.
+- Final output stops behind opaque UI. Intermediate textures retain blur and refraction margins. Detail, motion and particle limits remain unchanged.
 
-- На открытой воде фон за облаками и горные склоны собираются в том же проходе, что и при полном ледоставе. Вода и частичный лёд обновляются только ниже линии берега.
-- Для неподвижного стекла отдельная текстура RGBA32F сохраняет смещение луча, вертикальную составляющую градиента и блик. При изменении росы, инея, размера, рефракции или направления света расчёт повторяется. Дождь использует прямое вычисление. При неподдерживаемом формате или нехватке памяти остаётся обычный путь.
-- Три октавы тумана используют тот же атлас, что и облака. Капля без движения пропускает расчёт следа. При отсутствии конденсата шейдер пропускает расчёт росы.
-- Буфер освещения и дополнительные ячейки тумана занимают суммарно до 4,02 МиБ сверх версии 1a366f7 при 380 × 620 и DPR 1. Карта ламп отдельная. Без гирлянды для освещения домика достаточно 160 × 80 пикселей.
-- Финальный проход заканчивается за непрозрачной частью интерфейса. Промежуточные текстуры сохраняют запас для размытия и преломления. Уровень детализации, анимации и лимит частиц прежние.
+### Pixel tests
 
-### Проверка изображения
+At this stage `npm run test:backdrop` in Edge tested four scenes at two sizes with five cloud offsets each. All 40 direct/cached pairs matched in alpha with maximum RGB difference 1/255. Visible WebGL pixels against 1a366f7 also differed by at most 1/255. Browser tests checked UI separately.
 
-`npm run test:backdrop` сопоставляет прямой расчёт и кэш в Edge на двух размерах, по пять вариантов смещения облаков для каждой из четырёх сцен. В 40 парах максимальное расхождение RGB составило 1 из 255, альфа-канал совпал. Дополнительное попиксельное сравнение с рендерером 1a366f7 в видимой части WebGL-холста тоже дало максимум 1 из 255. Интерфейс поверх холста проверен отдельно браузерными тестами.
+## Blizzard and caching
 
-## Метель и кэширование
+Rainmeter WebGL median pass times on [8ac0f71](https://github.com/kostin-ak/weather-scene/commit/8ac0f71) were 169 µs for clouds, 55 for final composition, 27 for sky, 25 for terrain and 1 for particles. These guide optimization and cannot be summed into frame cost.
 
-В исходной версии [8ac0f71](https://github.com/kostin-ak/weather-scene/commit/8ac0f71) замер отдельных проходов через WebGL в Rainmeter дал медиану 169 мкс на облака, 55 мкс на финальный композит, 27 мкс на небо, 25 мкс на рельеф и 1 мкс на частицы. Это ориентиры для выбора участка оптимизации, их сумма не показывает полную стоимость кадра.
+Full ice without twinkling stars or flashes permits baking sky and terrain. Opaque mountains and ice skip cloud shading. Weather frame or size changes invalidate the cache. The earlier version rendered thawing terrain with reflections. Water now animates separately.
 
-Виджет запекает небо и рельеф при полном ледоставе в отсутствие мерцающих звёзд и вспышек. Горы и лёд закрывают часть облаков, поэтому за непрозрачными участками шейдер сразу возвращает цвет рельефа. Обновление кадра погоды или размера сбрасывает результат. В той версии при оттепели рельеф рассчитывался вместе с отражениями. В текущей версии анимированная вода обновляется отдельно.
+A second texture stores unfiltered noise for the first two warp and density octaves of three cloud layers. Shaders interpolate and windows follow wind. Without float rendering, noise is computed directly. Both textures added about 3.49 MiB at 380 × 620, DPR 1, L0 before driver overhead.
 
-Вторая текстура хранит исходные значения шума для двух первых октав деформации и плотности в каждом из трёх слоёв облаков. Значения считываются без фильтрации, интерполяция осталась в шейдере. Окна таблицы сдвигаются за ветром. При отсутствии поддержки рендера в текстуры с плавающей точкой виджет вычисляет шум напрямую. Обе текстуры на 380 × 620 при DPR 1 и L0 добавляют примерно 3,49 МиБ видеопамяти без учёта накладных расходов драйвера.
+### Rainmeter comparison
 
-### Сравнение в Rainmeter
+Four alternating 24-second intervals with New Year lights, L0, 900 particles and 30 FPS at each checkpoint. Each mean covers two Rainmeter and child WebView2 intervals.
 
-В четырёх интервалах по 24 секунды чередовались исходная и новая сборки. Во всех случаях работали новогодние огни, L0, 900 частиц, 30 FPS на контрольной точке. Счётчики Windows охватывают Rainmeter и дочерние процессы WebView2. Сводка содержит средние двух интервалов на версию.
-
-| Показатель | 8ac0f71 | С кэшем |
+| Metric | 8ac0f71 | Cached |
 | --- | ---: | ---: |
-| GPU 3D | 2,636% | 2,399% |
-| CPU по всем логическим процессорам | 0,399% | 0,498% |
-| Частота GPU | 842 МГц | 821 МГц |
+| GPU 3D | 2.636% | 2.399% |
+| CPU across logical processors | 0.399% | 0.498% |
+| GPU clock | 842 MHz | 821 MHz |
 
-В этих интервалах средняя загрузка GPU 3D уменьшилась на 0,237 п.п. (9%), загрузка CPU выросла примерно на 0,10 п.п. Разброс между прогонами не позволяет гарантировать такой же выигрыш при другой фоновой нагрузке. Прошлые 4,084% в таблице ветра получены в других условиях и не использованы как исходная точка.
+GPU 3D fell 0.237 percentage points (9%), CPU rose about 0.10 points. Background variability limits extrapolation. The wind result of 4.084% used different conditions and was excluded as a baseline.
 
-[Интервалы](blizzard-bench.csv) и [короткие выборки с частотой](blizzard-samples.csv) записаны отдельно. Для повторения установите активную сборку в Rainmeter и запустите `./scripts/measure-widget.ps1 -ProfileBlizzard -Seconds 24 -OutFile "$env:TEMP\blizzard.csv"`. Нужны журнал Rainmeter и nvidia-smi с видеокартой виджета под индексом 0. Выберите новый путь для каждой серии. Частота считывается один раз в начале короткой выборки, она может меняться внутри неё.
+Record [intervals](blizzard-bench.csv) and [samples](blizzard-samples.csv) with `./scripts/measure-widget.ps1 -ProfileBlizzard -Seconds 24 -OutFile "$env:TEMP\blizzard.csv"`. Enable logging, use fresh paths and nvidia-smi device 0. Clocks sampled at interval start can change. Equally weighting seven shared frequencies with at least three samples per build gave 2.56% before and 2.44% after. Five groups decreased and two increased. Utilization does not measure energy.
 
-Если оставить только частоты с тремя и более выборками в каждой версии, получаются семь общих частот. При равном весе этих частот GPU 3D составил 2,56% до и 2,44% после. В пяти группах значение уменьшилось, в двух увеличилось. Счётчик занятости не измеряет расход энергии.
+### Frame comparison
 
-### Сравнение кадров
+`npm run test:backdrop` alternates direct and cached paths on an isolated WebGL2 canvas in Edge. The median of 12 warm 64-frame batch means fell from 121.5 to 78.5 µs (35%), excluding UI, table refreshes outside the cached window and desktop composition.
 
-`npm run test:backdrop` в Edge чередует обычный путь и путь с кэшем на отдельном WebGL2-холсте. После прогрева таймер GPU измеряет по 12 групп из 64 кадров на режим. Медиана средних времён на кадр составила 121,5 мкс без кэша и 78,5 мкс с кэшем. Это сокращение на 35% относится к прогретому WebGL-рендеру без интерфейса, обновления таблиц при выходе из окна и композитора рабочего стола.
-
-| Режим | Время GPU на кадр в каждой группе, мкс |
+| Mode | GPU time per frame per batch, µs |
 | --- | --- |
-| Вычисление напрямую | 224, 200, 170, 111, 122, 121, 141, 116, 105, 112, 105, 125 |
-| С кэшем | 136, 140, 99, 71, 67, 84, 67, 77, 67, 80, 67, 80 |
+| Direct | 224, 200, 170, 111, 122, 121, 141, 116, 105, 112, 105, 125 |
+| Cached | 136, 140, 99, 71, 67, 84, 67, 77, 67, 80, 67, 80 |
 
-Для сравнения изображений зафиксированы время и фаза снега. Проверено десять пар кадров на двух размерах (320 × 541 и 380 × 620) с разными сдвигами облаков. Для 3 804 395 значений RGB в непрозрачных и частично прозрачных пикселях средняя абсолютная разница составила 0,00149 из 255, максимальная 1 из 255. Альфа-канал совпал. Порядок округления при смешивании слоёв отличается.
+With time and snow phase fixed, ten pairs at 320 × 541 and 380 × 620 used different cloud offsets. Among 3,804,395 RGB values with nonzero alpha, mean absolute difference was 0.00149/255 and maximum 1/255 due to blending order. Alpha matched.
 
-## Ветер
+## Wind
 
-Сравнение с версией [703a1ce](https://github.com/kostin-ak/weather-scene/commit/703a1ce). Для каждой сборки выполнено по два последовательных замера по 7 секунд на сцену с включённым светом. Для исходной и итоговой версий серию повторили с интервалами по 5 секунд. В таблице приведены средние по четырём интервалам для каждой сцены. В ливне и метели по 900 частиц. Первые две сцены без праздничной темы, остальные с новогодними огнями.
+Each build ran twice for seven seconds per scene with lights. [703a1ce](https://github.com/kostin-ak/weather-scene/commit/703a1ce) and the final build repeated at five seconds for four intervals per mean. The first two scenes had no holiday decor. Rain and snow used New Year lights and 900 particles.
 
-| Сцена | CPU до, % | CPU с ветром, % | GPU 3D до, % | GPU 3D с ветром, % |
+| Scene | CPU before, % | CPU with wind, % | GPU 3D before, % | GPU 3D with wind, % |
 | --- | ---: | ---: | ---: | ---: |
-| Цветение | 0,460 | 0,524 | 3,196 | 2,157 |
-| Листопад | 0,372 | 0,516 | 2,416 | 2,651 |
-| Ливень | 0,366 | 0,511 | 1,974 | 3,591 |
-| Метель | 0,305 | 0,525 | 1,874 | 4,084 |
-| Среднее | 0,376 | 0,519 | 2,365 | 3,121 |
+| Bloom | 0.460 | 0.524 | 3.196 | 2.157 |
+| Leaf fall | 0.372 | 0.516 | 2.416 | 2.651 |
+| Downpour | 0.366 | 0.511 | 1.974 | 3.591 |
+| Blizzard | 0.305 | 0.525 | 1.874 | 4.084 |
+| Mean | 0.376 | 0.519 | 2.365 | 3.121 |
 
-[Все интервалы](wind-bench.csv) включают исходную сборку (baseline), промежуточную с отдельными преобразованиями 32 елей (individual) и итоговую с четырьмя группами елей (grouped). В промежуточной версии средние значения достигали 0,807% CPU и 4,753% GPU 3D. В итоговой версии каждый берег движется отдельно на двух планах. Положение веток обновляется примерно 15 раз в секунду при 30 кадрах/с основной сцены.
+[Intervals](wind-bench.csv) include baseline, individual transforms for 32 trees (0.807% CPU and 4.753% GPU 3D) and four grouped transforms. Each bank moves independently on two planes, updating branches about 15 times per second at 30 FPS. In repeats nvidia-smi reported 390 to 1470 MHz. All 32 comparison checkpoints reached 30 FPS at L0.
 
-В повторной серии также отслеживали частоту ядра видеокарты через nvidia-smi. Во время наблюдения частота менялась от 390 до 1470 МГц. В обоих прогонах сравниваемых версий все 32 контрольных показания составили 30 кадров/с на уровне L0.
+Run `./scripts/measure-widget.ps1 -WindSuite -Seconds 7 -OutFile "$env:TEMP\wind-run.csv"` with logging, a fresh path and automatic themes during New Year. Clocks and background tasks obscure small differences. FPS and quality are end readings.
 
-Команда для повторения серии в активной сборке Rainmeter `./scripts/measure-widget.ps1 -WindSuite -Seconds 7 -OutFile "$env:TEMP\wind-run.csv"`. Используйте новый файл для каждой сборки. Включите журнал Rainmeter и автоматическую тему в период новогоднего оформления. Счётчики GPU 3D зависят от частоты видеокарты и фоновой нагрузки. Короткие последовательные серии показывают порядок нагрузки, по ним нельзя судить о малых различиях между версиями. FPS и уровень качества считываются в конце каждого интервала.
+## Seasonal effects
 
-## Сезонные эффекты
+`./scripts/measure-widget.ps1 -CompareNature -Seconds 8` alternates enabled and disabled order for the same week with lights. [Nature=1](nature-bench.csv) means enabled.
 
-Команда `./scripts/measure-widget.ps1 -CompareNature -Seconds 8` сравнивает одну и ту же тестовую неделю с эффектами и без них. Подсветка включена. Порядок переключения чередуется. В [исходных данных](nature-bench.csv) значение Nature=1 означает включённые эффекты.
-
-| Сцена | CPU без, % | CPU с, % | GPU 3D без, % | GPU 3D с, % |
+| Scene | CPU off, % | CPU on, % | GPU 3D off, % | GPU 3D on, % |
 | --- | ---: | ---: | ---: | ---: |
-| Цветение | 0,594 | 0,692 | 0,682 | 0,841 |
-| Листопад | 0,314 | 0,604 | 1,486 | 1,535 |
-| После дождя | 0,403 | 0,306 | 1,132 | 0,874 |
-| Птицы | 0,169 | 0,145 | 0,804 | 0,914 |
-| Среднее | 0,370 | 0,437 | 1,026 | 1,041 |
+| Bloom | 0.594 | 0.692 | 0.682 | 0.841 |
+| Leaf fall | 0.314 | 0.604 | 1.486 | 1.535 |
+| After rain | 0.403 | 0.306 | 1.132 | 0.874 |
+| Birds | 0.169 | 0.145 | 0.804 | 0.914 |
+| Mean | 0.370 | 0.437 | 1.026 | 1.041 |
 
-CPU учитывает все 24 логических процессора. GPU 3D суммирует показания счётчиков Windows для движков 3D процессов Rainmeter и WebView2. В конце каждого из восьми интервалов виджет показывал 30 кадров/с при L0. Одна короткая пара на сцену позволяет заметить крупные просадки. Небольшие различия могут быть вызваны фоновыми процессами. Замеры сделаны до финальной настройки густоты листвы, порога цветения и плавности исчезновения птиц.
+All eight intervals ended at 30 FPS and L0. CPU covers 24 logical processors and Windows sums 3D engines across Rainmeter and WebView2. One short pair per scene detects large changes only. Tests preceded final foliage density, bloom threshold and bird fade tuning.
 
-## Сравнение версий
+## Version comparison
 
-В каждой серии пять сцен, по два режима света на сцену. В таблице приведены средние по десяти интервалам.
+Each mean covers ten intervals across five scenes with two lighting modes.
 
-| Версия | CPU, % | GPU 3D, % | FPS в конце интервалов |
+| Version | CPU, % | GPU 3D, % | FPS at interval end |
 |---|---:|---:|---:|
-| До оптимизации | 0,588 | 1,398 | 27–30 |
-| После оптимизации, до добавления льда | 0,348 | 1,584 | 29–30 |
-| С температурной моделью льда | 0,237 | 1,556 | 29–30 |
+| Before optimization | 0.588 | 1.398 | 27–30 |
+| Optimized before ice | 0.348 | 1.584 | 29–30 |
+| Temperature-based ice | 0.237 | 1.556 | 29–30 |
 
-Повторно используются неизменившиеся параметры сцены, значения uniform и буфер неподвижных капель.
-Облака рассчитываются за один проход. Под водой небо и облака пропускаются.
-Сплошной лёд исключает расчёт ряби и отражённых гор. Для света используется заранее рассчитанная
-карта размером 380 × 320, её прозрачность меняется в цикле рендера.
+Unchanged scene parameters, uniforms and static droplet buffers are reused. Clouds use one pass. Underwater pixels skip sky and clouds. Full ice skips ripples and mountain reflections. The baked 380 × 320 light map changes opacity in the render loop.
 
-## Отдельные сцены
+## Individual scenes
 
-В столбцах «до» приведены значения до оптимизации. Остальные столбцы относятся к сборке со льдом.
-Свет обозначает карту рассеянного света. В обоих режимах выбрана тема «Новый год»,
-видны гирлянда и включённые окна. Порядок включения карты чередовался между сценами.
+Before columns show the original build. Other columns show temperature-based ice. Both modes retain lit windows and New Year garlands. The diffuse light map alternated order between scenes.
 
-| Сцена | Свет | CPU до, % | CPU, % | 3D до, % | 3D, % | FPS | Секунды |
+| Scene | Light | CPU before, % | CPU, % | 3D before, % | 3D, % | FPS | Seconds |
 |---|---|---:|---:|---:|---:|---:|---:|
-| Летний полдень | выкл | 0,601 | 0,27 | 0,981 | 1,158 | 30 | 10,11 |
-| Летний полдень | вкл | 0,756 | 0,297 | 1,169 | 1,364 | 30 | 10,08 |
-| Морозная ночь | выкл | 0,509 | 0,168 | 1,05 | 1,228 | 30 | 10,08 |
-| Морозная ночь | вкл | 0,694 | 0,219 | 1,26 | 1,37 | 29 | 10,09 |
-| Ливень с ветром | выкл | 0,437 | 0,239 | 2,068 | 1,717 | 30 | 10,08 |
-| Ливень с ветром | вкл | 0,83 | 0,187 | 1,67 | 2,041 | 30 | 10,08 |
-| Метель | выкл | 0,463 | 0,219 | 1,101 | 1,525 | 30 | 10,09 |
-| Метель | вкл | 0,649 | 0,304 | 1,553 | 1,778 | 30 | 10,08 |
-| Туман | выкл | 0,329 | 0,226 | 1,321 | 1,844 | 30 | 10,08 |
-| Туман | вкл | 0,607 | 0,246 | 1,809 | 1,533 | 30 | 10,07 |
-| **Среднее** | выкл | 0,468 | 0,224 | 1,304 | 1,494 | | |
-| **Среднее** | вкл | 0,707 | 0,251 | 1,492 | 1,617 | | |
+| Summer noon | off | 0.601 | 0.27 | 0.981 | 1.158 | 30 | 10.11 |
+| Summer noon | on | 0.756 | 0.297 | 1.169 | 1.364 | 30 | 10.08 |
+| Frosty night | off | 0.509 | 0.168 | 1.05 | 1.228 | 30 | 10.08 |
+| Frosty night | on | 0.694 | 0.219 | 1.26 | 1.37 | 29 | 10.09 |
+| Wind-driven rain | off | 0.437 | 0.239 | 2.068 | 1.717 | 30 | 10.08 |
+| Wind-driven rain | on | 0.83 | 0.187 | 1.67 | 2.041 | 30 | 10.08 |
+| Blizzard | off | 0.463 | 0.219 | 1.101 | 1.525 | 30 | 10.09 |
+| Blizzard | on | 0.649 | 0.304 | 1.553 | 1.778 | 30 | 10.08 |
+| Fog | off | 0.329 | 0.226 | 1.321 | 1.844 | 30 | 10.08 |
+| Fog | on | 0.607 | 0.246 | 1.809 | 1.533 | 30 | 10.07 |
+| **Mean** | off | 0.468 | 0.224 | 1.304 | 1.494 | | |
+| **Mean** | on | 0.707 | 0.251 | 1.492 | 1.617 | | |
 
-## Как читать цифры
+## Reading the results
 
-- CPU учитывает прирост процессорного времени Rainmeter и шести дочерних процессов WebView2.
-  Значение делится на длительность интервала и число логических процессоров. Другие активные
-  скины могут вносить вклад.
-- GPU 3D представляет сумму времени занятости движков 3D для этих PID по счётчикам Windows
-  GPU Engine, делённую на время наблюдения. Композитор рабочего стола DWM, другие приложения,
-  видеопамять и энергопотребление в показатель не входят.
-- FPS берётся из диагностики за последние 30 кадров каждого интервала. Во время замера
-  целевой лимит оставался включённым.
-- На комбинацию сцены и режима приходится один короткий интервал в каждой версии.
-  На результат влияют фоновые задачи и частоты GPU. Отрицательная разница в отдельной паре
-  не доказывает, что включение света экономит ресурсы. Для оценки небольших отличий
-  следует повторить серии с одинаковыми условиями и сравнить распределения.
+CPU divides processor time for Rainmeter and six WebView2 children by duration and logical processor count. Other skins may contribute. GPU 3D divides summed Windows GPU Engine busy time for those PIDs by duration, excluding DWM, other apps, VRAM and energy. FPS covers the last 30 frames with the cap enabled. One short interval per combination cannot establish that lighting saves resources. Compare repeated distributions under matched conditions for small changes.
 
-## Повторение
+## Reproduce
 
-Включите запись журнала Rainmeter, откройте WeatherScene и выберите «Новый год» в галерее.
-Закройте галерею, дождитесь прогрузки прогноза и оставьте виджет видимым. В PowerShell
-из корня проекта выполните команду с новым именем CSV для каждой серии.
+Enable logging, open WeatherScene, select New Year and close the gallery. Wait for the forecast and keep the widget visible. Run PowerShell from the project root with a fresh CSV name.
 
 ```powershell
 ./scripts/measure-widget.ps1 -Seconds 10 -OutFile "$env:TEMP/weather-$(Get-Date -Format yyyyMMdd-HHmmss).csv"
 ```
 
-[Скрипт](../scripts/measure-widget.ps1) переключает демонстрации на рабочем столе.
-Он ждёт 2,1 с после выбора сцены и ещё 0,9 с после изменения света. По завершении
-возвращает настроенный источник данных и исходное состояние окон.
+The [script](../scripts/measure-widget.ps1) switches desktop demos, waits 2.1 seconds after scene selection and 0.9 seconds after lighting changes, then restores the configured source and window lights.
 
-[Данные трёх серий в CSV](performance.csv)
+[Three runs as CSV](performance.csv)

@@ -1,132 +1,134 @@
-# Weather Scene · Галерея
+**English** | [<kbd> Русский </kbd>](ru/gallery.md)
 
-[Сезоны](#сезоны) · [Погода](#погода) · [Праздники](#праздники) · [Управление](#управление) · [Расширения](#расширения)
+# Weather Scene gallery
 
-Нажмите значок гор рядом с шестерёнкой. Вверху галереи можно выбрать тему, внизу найти любую из 37 сцен. Погода и оформление меняются независимо. Попробуйте включить «Метель» и «Новый год», а затем нажать на окна домика. Кнопка «Выйти из демо» возвращает прогноз. Чтобы праздники снова сменялись автоматически, выберите «По календарю».
+[Seasons](#seasons) · [Weather](#weather) · [Holidays](#holidays) · [Controls](#controls) · [Extensions](#extensions)
 
-## Сезоны
+Click the mountain icon beside Settings. Choose a theme at the top and search 37 scenes below. Weather and themes work independently. Try Blizzard with New Year, then click the cabin windows. Exit demo returns to the forecast. Select the calendar option to resume automatic holidays.
 
-Ветер меняет наклон елей, направление осадков и рисунок ряби. Пейзаж учитывает предыдущие дни. После тёплой недели распускаются цветы, осенью на берегу остаются опавшие листья. Лёд может сохраняться при оттепели.
+## Seasons
 
-| Весеннее цветение | Летний полдень | Осенний листопад |
+Wind sways the trees, steers precipitation and shapes ripples. Recent weather determines blooms after warm weeks, leaf litter in autumn and ice that can outlast a thaw.
+
+| Spring bloom | Summer noon | Autumn leaves |
 | :---: | :---: | :---: |
-| ![Весеннее цветение](previews/spring-orchard.png) | ![Летний полдень](gallery/clear-noon-summer.png) | ![Осенний листопад](previews/autumn-leaves.png) |
+| ![Spring bloom](previews/spring-orchard.png) | ![Summer noon](gallery/clear-noon-summer.png) | ![Autumn leaves](previews/autumn-leaves.png) |
 
-| Перелётные птицы | Лужи после дождя | Оттепель и капель |
+| Migrating birds | Rain puddles | Thaw and roof drips |
 | :---: | :---: | :---: |
-| ![Перелётные птицы](previews/migrating-birds.png) | ![Лужи после дождя](previews/after-rain.png) | ![Оттепель и капель](previews/wet-snow-zero.png) |
+| ![Migrating birds](previews/migrating-birds.png) | ![Rain puddles](previews/after-rain.png) | ![Thaw and roof drips](previews/wet-snow-zero.png) |
 
-## Погода
+## Weather
 
-Каждый снимок можно открыть в полном размере. Числа в заголовках таблиц соответствуют погодным кодам WMO. Несколько вариантов одной погоды показывают разные часы, температуру или влажность.
+Open any screenshot at full size. Numbers are WMO codes. Scenes sharing a code can differ in time, temperature and humidity.
 
-### Свет и облачность
+### Light and clouds
 
-| Ясная ночь · 00 | Морозная ночь · 00 | Сильная жара · 00 |
+| Clear night · 00 | Frosty night · 00 | Heat wave · 00 |
 | :---: | :---: | :---: |
-| ![Ясная ночь · 00](gallery/aurora-night.png) | ![Морозная ночь · 00](gallery/frost-clear-night.png) | ![Сильная жара · 00](gallery/heat-haze.png) |
+| ![Clear night · 00](gallery/aurora-night.png) | ![Frosty night · 00](gallery/frost-clear-night.png) | ![Heat wave · 00](gallery/heat-haze.png) |
 
-| Золотой час · 01 | Переменная облачность · 02 | Пасмурно · 03 |
+| Golden hour · 01 | Partly cloudy · 02 | Overcast · 03 |
 | :---: | :---: | :---: |
-| ![Золотой час · 01](previews/golden-hour-clear.png) | ![Переменная облачность · 02](gallery/wmo-02.png) | ![Пасмурно · 03](gallery/wmo-03.png) |
+| ![Golden hour · 01](previews/golden-hour-clear.png) | ![Partly cloudy · 02](gallery/wmo-02.png) | ![Overcast · 03](gallery/wmo-03.png) |
 
-### Видимость
+### Visibility
 
-| Пыльная мгла · 45 | Густой туман · 45 | Изморозь · 48 |
+| Dust haze · 45 | Dense fog · 45 | Rime · 48 |
 | :---: | :---: | :---: |
-| ![Пыльная мгла · 45](gallery/dust-haze.png) | ![Густой туман · 45](previews/fog-valley.png) | ![Изморозь · 48](previews/wmo-48.png) |
+| ![Dust haze · 45](gallery/dust-haze.png) | ![Dense fog · 45](previews/fog-valley.png) | ![Rime · 48](previews/wmo-48.png) |
 
-### Морось и дождь
+### Drizzle and rain
 
-| Холодная морось · 51 | Умеренная морось · 53 | Густая морось · 55 |
+| Light drizzle · 51 | Moderate drizzle · 53 | Heavy drizzle · 55 |
 | :---: | :---: | :---: |
-| ![Холодная морось · 51](gallery/overcast-drizzle-cold.png) | ![Умеренная морось · 53](gallery/wmo-53.png) | ![Густая морось · 55](gallery/wmo-55.png) |
+| ![Light drizzle · 51](gallery/overcast-drizzle-cold.png) | ![Moderate drizzle · 53](gallery/wmo-53.png) | ![Heavy drizzle · 55](gallery/wmo-55.png) |
 
-| Слабая ледяная морось · 56 | Густая ледяная морось · 57 |
+| Light freezing drizzle · 56 | Heavy freezing drizzle · 57 |
 | :---: | :---: |
-| ![Слабая ледяная морось · 56](gallery/wmo-56.png) | ![Густая ледяная морось · 57](gallery/wmo-57.png) |
+| ![Light freezing drizzle · 56](gallery/wmo-56.png) | ![Heavy freezing drizzle · 57](gallery/wmo-57.png) |
 
-| Слабый дождь · 61 | Умеренный дождь · 63 | Сильный дождь с ветром · 65 |
+| Light rain · 61 | Moderate rain · 63 | Wind-driven downpour · 65 |
 | :---: | :---: | :---: |
-| ![Слабый дождь · 61](gallery/wmo-61.png) | ![Умеренный дождь · 63](gallery/wmo-63.png) | ![Сильный дождь с ветром · 65](previews/heavy-rain-windy.png) |
+| ![Light rain · 61](gallery/wmo-61.png) | ![Moderate rain · 63](gallery/wmo-63.png) | ![Wind-driven downpour · 65](previews/heavy-rain-windy.png) |
 
-| Слабый ледяной дождь · 66 | Сильный ледяной дождь · 67 |
+| Light freezing rain · 66 | Heavy freezing rain · 67 |
 | :---: | :---: |
-| ![Слабый ледяной дождь · 66](gallery/wmo-66.png) | ![Сильный ледяной дождь · 67](gallery/wmo-67.png) |
+| ![Light freezing rain · 66](gallery/wmo-66.png) | ![Heavy freezing rain · 67](gallery/wmo-67.png) |
 
-### Снег
+### Snow
 
-| Слабый снег · 71 | Снег · 73 | Метель · 75 |
+| Light snow · 71 | Snow · 73 | Blizzard · 75 |
 | :---: | :---: | :---: |
-| ![Слабый снег · 71](gallery/wmo-71.png) | ![Снег · 73](gallery/wmo-73.png) | ![Метель · 75](previews/blizzard.png) |
+| ![Light snow · 71](gallery/wmo-71.png) | ![Snow · 73](gallery/wmo-73.png) | ![Blizzard · 75](previews/blizzard.png) |
 
-| Снежная крупка · 77 | Слабый снежный ливень · 85 | Сильный снежный ливень · 86 |
+| Snow grains · 77 | Light snow showers · 85 | Heavy snow showers · 86 |
 | :---: | :---: | :---: |
-| ![Снежная крупка · 77](gallery/wmo-77.png) | ![Слабый снежный ливень · 85](gallery/wmo-85.png) | ![Сильный снежный ливень · 86](gallery/wmo-86.png) |
+| ![Snow grains · 77](gallery/wmo-77.png) | ![Light snow showers · 85](gallery/wmo-85.png) | ![Heavy snow showers · 86](gallery/wmo-86.png) |
 
-### Ливни и грозы
+### Showers and thunderstorms
 
-| Слабый ливень · 80 | Умеренный ливень · 81 | Сильный ливень · 82 |
+| Light showers · 80 | Moderate showers · 81 | Violent showers · 82 |
 | :---: | :---: | :---: |
-| ![Слабый ливень · 80](gallery/wmo-80.png) | ![Умеренный ливень · 81](gallery/wmo-81.png) | ![Сильный ливень · 82](gallery/wmo-82.png) |
+| ![Light showers · 80](gallery/wmo-80.png) | ![Moderate showers · 81](gallery/wmo-81.png) | ![Violent showers · 82](gallery/wmo-82.png) |
 
-| Гроза · 95 | Ночная гроза с градом · 96 | Сильный град · 99 |
+| Thunderstorm · 95 | Thunderstorm with hail · 96 | Heavy hail · 99 |
 | :---: | :---: | :---: |
-| ![Гроза · 95](gallery/wmo-95.png) | ![Ночная гроза с градом · 96](gallery/thunderstorm-night.png) | ![Сильный град · 99](gallery/wmo-99.png) |
+| ![Thunderstorm · 95](gallery/wmo-95.png) | ![Thunderstorm with hail · 96](gallery/thunderstorm-night.png) | ![Heavy hail · 99](gallery/wmo-99.png) |
 
-### Направление ветра
+### Wind direction
 
-| Восточный ветер · 90° | Западный ветер · 270° |
+| Easterly wind · 90° | Westerly wind · 270° |
 | :---: | :---: |
-| ![Восточный ветер · 90°](previews/wind-90.png) | ![Западный ветер · 270°](previews/wind-270.png) |
+| ![Easterly wind · 90°](previews/wind-90.png) | ![Westerly wind · 270°](previews/wind-270.png) |
 
-## Праздники
+## Holidays
 
-| Новый год | Рождество | День влюблённых |
+| New Year | Christmas | Valentine’s Day |
 | :---: | :---: | :---: |
-| ![Новый год](previews/night.png) | ![Рождество](previews/theme-christmas.png) | ![День влюблённых](gallery/theme-hearts.png) |
+| ![New Year](previews/night.png) | ![Christmas](previews/theme-christmas.png) | ![Valentine’s Day](gallery/theme-hearts.png) |
 
-| 8 Марта | День космонавтики | День Земли |
+| International Women’s Day | Cosmonautics Day | Earth Day |
 | :---: | :---: | :---: |
-| ![8 Марта](gallery/theme-spring.png) | ![День космонавтики](previews/theme-space.png) | ![День Земли](previews/theme-earth-day.png) |
+| ![International Women’s Day](gallery/theme-spring.png) | ![Cosmonautics Day](previews/theme-space.png) | ![Earth Day](previews/theme-earth-day.png) |
 
-| Праздник Весны и Труда | День Победы | День России |
+| Spring and Labour Day | Victory Day | Russia Day |
 | :---: | :---: | :---: |
-| ![Праздник Весны и Труда](previews/theme-may-day.png) | ![День Победы](gallery/theme-victory.png) | ![День России](gallery/theme-country.png) |
+| ![Spring and Labour Day](previews/theme-may-day.png) | ![Victory Day](gallery/theme-victory.png) | ![Russia Day](gallery/theme-country.png) |
 
-| Высадка на Луну | День знаний | Хэллоуин |
+| Moon landing | Knowledge Day | Halloween |
 | :---: | :---: | :---: |
-| ![Высадка на Луну](previews/theme-moon.png) | ![День знаний](previews/theme-school.png) | ![Хэллоуин](gallery/theme-halloween.png) |
+| ![Moon landing](previews/theme-moon.png) | ![Knowledge Day](previews/theme-school.png) | ![Halloween](gallery/theme-halloween.png) |
 
-## Управление
+## Controls
 
-Нажмите на час или строку дня, чтобы посмотреть подробный прогноз. Нажмите на озеро, чтобы увидеть температуру за неделю и накопленные осадки. Окно настроек открывается шестерёнкой, панель разработчика в Rainmeter сочетанием **Ctrl + Shift + W**.
+Click an hour or day for forecast details. Click the lake for weekly temperatures and accumulated precipitation. Open Settings with the gear icon or the Rainmeter developer panel with **Ctrl + Shift + W**.
 
-| Прогноз на час | На неделю | Прогноз на день |
+| Hourly details | Week | Daily details |
 | :---: | :---: | :---: |
-| ![Прогноз на час](previews/hour-detail.png) | ![На неделю](previews/week.png) | ![Прогноз на день](previews/day-detail.png) |
+| ![Hourly details](previews/hour-detail.png) | ![Week](previews/week.png) | ![Daily details](previews/day-detail.png) |
 
-| История озера | Выбор темы и погоды |
+| Lake history | Weather and theme picker |
 | :---: | :---: |
-| ![История озера](previews/lake.png) | ![Выбор темы и погоды](previews/gallery.png) |
+| ![Lake history](previews/lake.png) | ![Weather and theme picker](previews/gallery.png) |
 
-| Настройки | Панель разработчика |
+| Settings | Developer panel |
 | :---: | :---: |
-| ![Настройки](gallery/settings.png) | ![Панель разработчика](gallery/dev.png) |
+| ![Settings](gallery/settings.png) | ![Developer panel](gallery/dev.png) |
 
-## Расширения
+## Extensions
 
-[Как установить своё оформление](extensions.md) · [Условия показа](conditions.md)
+[Install a theme](extensions.md) · [Conditions](conditions.md)
 
-| Событие | Пример JSON |
+| Event | JSON example |
 | --- | --- |
-| Праздник | [Звёздный вечер](examples/star.json) |
-| Время суток | [Сиреневые сумерки](examples/dusk.json) |
-| Месяц | [Золотой октябрь](examples/october.json) |
-| Снег | [Тихий снег](examples/winter.json) |
-| Таяние снега | [Капель](examples/thaw.json) |
-| Осадки за неделю | [Прояснение после дождя](examples/after-rain.json) |
+| Holiday | [Stargazing](examples/star.json) |
+| Time of day | [Lilac dusk](examples/dusk.json) |
+| Month | [Golden October](examples/october.json) |
+| Snow | [Quiet snowfall](examples/winter.json) |
+| Snowmelt | [Dripping roof](examples/thaw.json) |
+| Week of rain | [Clearing sky](examples/after-rain.json) |
 
-Снимки получены из работающего виджета на демонстрационных данных с условным календарём 2030 года. Для повторной генерации после установки зависимостей выполните `node scripts/gallery.mjs` в корне проекта. Скрипт использует локальный сервер Vite и чистый профиль браузера.
+Screenshots use demo data and a simulated 2030 calendar in the running widget. After installing dependencies, run `node scripts/gallery.mjs` from the project root to regenerate them with a local Vite server and a clean browser profile.
 
-[К описанию проекта](../README.md)
+[Project overview](../README.md)

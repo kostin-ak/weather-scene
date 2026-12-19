@@ -354,6 +354,11 @@ export class DevPanel {
   }
 
   setVisible(v: boolean): void {
+    if (!v && this.state.enabled) {
+      const current = new URL(location.href)
+      current.searchParams.delete('dev')
+      try { history.replaceState(null, '', current) } catch { /* Restricted WebView. */ }
+    }
     this.state.enabled = v
     this.root.style.display = v ? 'flex' : 'none'
   }
@@ -571,6 +576,7 @@ export class DevPanel {
     const qs = devStateToQuery(this.state)
     const url = `${location.pathname}?${qs}`
     if (this.urlEl.value !== url) this.urlEl.value = url
+    if (!this.state.enabled) return
     // history.replaceState, а не push: иначе каждое движение слайдера
     // добавляло бы запись в историю и «назад» перестал бы работать.
     try {

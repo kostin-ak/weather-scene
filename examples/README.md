@@ -1,5 +1,7 @@
-# Примеры Weather Scene
+**English** | [<kbd> Русский </kbd>](README.ru.md)
 
-Начните с пары [Серебряный туман](silver-mist.json) и [Перламутровый иней](frost-glow.json). Первый файл задаёт погоду, второй меняет оформление при низкой видимости и морозе.
+# Weather Scene examples
 
-В [каталоге](../docs/examples.md) собраны инструкции по установке, проверке и удалению, готовые правила, календарные темы и [настройки Rainmeter](settings).
+Start with [Silver mist](silver-mist.json) and [Pearl frost](frost-glow.json). The first file supplies a weather scene. The second changes the colors when visibility drops and the temperature falls below freezing.
+
+See the [catalog](../docs/examples.md) for installation, validation, removal, calendar themes and [Rainmeter settings](settings).

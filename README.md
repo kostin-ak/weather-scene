@@ -1,566 +1,74 @@
+**English** | [<kbd> Русский </kbd>](README.ru.md)
+
 # Weather Scene
 
-[**Скачать для Windows x64**](https://github.com/kostin-ak/weather-scene/releases/latest/download/WeatherScene-Setup.exe) · [Все выпуски](https://github.com/kostin-ak/weather-scene/releases) · [Статус сборки](https://github.com/kostin-ak/weather-scene/actions/workflows/release.yml)
+[**Download for Windows x64**](https://github.com/kostin-ak/weather-scene/releases/latest/download/WeatherScene-Setup.exe) · [Releases](https://github.com/kostin-ak/weather-scene/releases) · [Gallery](docs/gallery.md) · [Examples](docs/examples.md) · [Build status](https://github.com/kostin-ak/weather-scene/actions/workflows/release.yml)
 
-**Виджет погоды для рабочего стола Windows** · Rainmeter · WebView2 · WebGL2
-
-[Энергосбережение](docs/occlusion.md) · [Галерея из 58 снимков](docs/gallery.md) · [Примеры расширений и настроек](docs/examples.md) · [Установка](#быстрый-старт) · [Свои темы](docs/extensions.md) · [Замеры](docs/performance.md) · [Разработка](#проверки-в-браузере)
-
-В окне 380 × 620 пикселей видны горное озеро, лес и домик.
-Освещение меняется в течение суток, а облака, осадки и видимость зависят от погоды в выбранном городе.
+A small, animated landscape for your Windows desktop. Weather Scene uses Rainmeter, WebView2 and WebGL2 to show local weather, the next 24 hours and a seven-day forecast. Pick a city or explore 37 built-in scenes offline.
 
 <p align="center">
-  <img src="docs/previews/night.png" width="31%" alt="Морозная ночь с гирляндами">
-  <img src="docs/previews/blizzard.png" width="31%" alt="Снег и метель">
-  <img src="docs/previews/heavy-rain-windy.png" width="31%" alt="Сильный дождь">
+  <img src="docs/previews/night.png" width="31%" alt="A moonlit lake with New Year lights">
+  <img src="docs/previews/blizzard.png" width="31%" alt="Snow blowing across a frozen lake">
+  <img src="docs/previews/heavy-rain-windy.png" width="31%" alt="Rain on the glass">
 </p>
 
-## Управление
+## Install
 
-Нажмите на значок гор слева от настроек в правом верхнем углу, чтобы открыть [галерею](docs/previews/gallery.png). В ней можно выбрать оформление и временно
-посмотреть другую погоду. «Выйти из демо» возвращает настроенный источник.
-Для постоянного показа одной сцены выберите в настройках «Готовые сценарии» и нужную погоду.
+1. Download [WeatherScene-Setup.exe](https://github.com/kostin-ak/weather-scene/releases/latest/download/WeatherScene-Setup.exe) on Windows 10 or 11 x64 with .NET Framework 4.8. Open it and click **Install**. To use Russian, choose **Русский** in the installer.
+2. The installer bundles [WebView2 for Rainmeter](https://github.com/NSTechBytes/WebView2/releases/tag/v1.0.0) and WeatherVisibility. It downloads Rainmeter 5 and Microsoft WebView2 Runtime if missing. Windows may ask you to approve the Rainmeter installation. Start a portable x64 installation first if you use one.
+3. The widget opens in demo mode. Click the sliders in the top right, choose Open-Meteo and search for your city. No API key is needed. Switch between English and Russian at the top of Settings.
 
-По календарю новогодние огни включаются с 15 декабря по 5 января и 13–14 января.
-24–26 декабря и 6–8 января действует рождественская тема.
-В календаре также есть День влюблённых, 8 Марта, День космонавтики, День Победы,
-День России, годовщина высадки на Луну, День знаний и Хэллоуин.
-22 апреля появляется [Земля в обрамлении листьев](docs/previews/theme-earth-day.png),
-а 1 мая на переднем плане распускается [цветущая ветка](docs/previews/theme-may-day.png).
-12 апреля над озером взлетает ракета. 20 июля вместо озера видна лунная поверхность
-с посадочным модулем и астронавтом. Показания прогноза остаются земными.
-Выбор «Без декора» отключает праздничные эффекты.
-Нажатие на домик включает свет в окнах. Повторное нажатие гасит его.
+The installer is unsigned. You can compare the output of `Get-FileHash .\WeatherScene-Setup.exe` in PowerShell with the SHA-256 file on the [release page](https://github.com/kostin-ak/weather-scene/releases/latest).
 
-### Как погода меняет пейзаж
+### Updates
 
-Open-Meteo передаёт почасовую историю за семь суток в одном запросе с прогнозом.
-OpenWeatherMap пополняет её локально по мере работы виджета. На графике по нажатию на озеро
-видны суммы дождя и снега с числом часов, за которые поступили данные.
+Starting with 0.3.0, the widget checks GitHub once a day. A mint dot on Settings means an update is available. Open Settings to read the release notes. Save any pending edits, then click **Update**. Rainmeter and its skins briefly restart. You can disable automatic checks and check manually at any time.
+
+Checks request public release metadata without sending your city or API keys. After you click Update, the helper independently verifies the latest stable tag, download size, SHA-256 digest and executable version. The digest comes from GitHub. This check relies on the security of the release account.
+
+If you have 0.2.0, run the new installer once. Updates preserve `@Resources/config/settings.inc`, custom extensions, cache and widget position. Put overrides in the `[Variables]` section of that file. The installer replaces `WeatherScene.ini`. To disable window occlusion detection, set `VisibilityMeasure=Calc`.
+
+## Explore
+
+- Click the mountain icon to select a scene or a holiday theme. Exit demo to return to live weather. Calendar mode selects events automatically.
+- Click the cabin to toggle its lights. Click the lake to see the temperature history and how much data is available.
+- Scroll through the hourly forecast, switch to the week or click a period for details. Click the source name to refresh.
+- Press **Ctrl+Shift+Left/Right** to cycle weather, **Ctrl+Shift+Up/Down** to change time, **Ctrl+Shift+0** to return to live data or **Ctrl+Shift+W** for developer controls.
 
 <p align="center">
-  <img src="docs/previews/spring-orchard.png" width="31%" alt="Цветение после тёплой недели">
-  <img src="docs/previews/autumn-leaves.png" width="31%" alt="Листопад на берегу">
-  <img src="docs/previews/after-rain.png" width="31%" alt="Лужи после ливня">
+  <img src="docs/previews/spring-orchard.png" width="31%" alt="Spring blossom">
+  <img src="docs/previews/autumn-leaves.png" width="31%" alt="Falling leaves">
+  <img src="docs/previews/after-rain.png" width="31%" alt="Puddles after rain">
 </p>
 
-- **Цветение** зависит от накопленного тепла выше +5 °C. Заморозки последних трёх суток ослабляют цветение.
-- **Листопад** усиливается после прохладных дней. Ветер и дождь влияют на количество опавших листьев, текущий ветер сносит их в сторону.
-- **Лужи** заполняются дождём и ливнями, сохраняются после прояснения и быстрее высыхают в тёплую ветреную погоду. При морозе слой воды скрыт.
-- [**Птицы**](docs/previews/migrating-birds.png) появляются днём, если за последние 72 часа набралось достаточно тёплых и спокойных часов. Сильный ветер, плохая видимость и осадки мешают полёту.
+Open-Meteo provides seven days of hourly history. OpenWeatherMap builds history locally. Recent conditions drive lake ice, snow on roofs and branches, dripping meltwater, blossom, leaves, puddles and birds. These are visual approximations. Night lighting lifts shadow detail while preserving bright lamps and stars.
 
-Это художественные модели. Периоды цветения и листопада учитывают полушарие.
-В галерее найдите «Цветение», «Листопад», «Лужи» или «Птицы». У этих четырёх демонстраций
-свои даты и заданная погода за неделю. Реальная история города от этого не меняется.
-Чтобы посмотреть сцены без праздничных украшений, выберите «Без декора».
+For custom scenes and themes, drop a JSON file from the [examples](docs/examples) into `WeatherScene\@Resources\extensions` and refresh the skin. See the [extension guide](docs/extensions.md), [weather scenes](docs/weather-extension.md) and [conditions](docs/conditions.md).
 
-### Ветер и порывы
+## Development
 
-| Восточный ветер, 20 м/с | Западный ветер, 20 м/с |
-| --- | --- |
-| ![Ливень с востока](docs/previews/wind-90.png) | ![Ливень с запада](docs/previews/wind-270.png) |
+Use Node.js 24 and npm. From the repository root run the following commands as needed.
 
-Виджет использует скорость, метеорологическое направление и скорость порывов. Западный ветер дует вправо, восточный влево. При северном ветре частицы движутся к зрителю, при южном уходят в глубину сцены. Сила порывов меняется плавно в пределах прогноза. Точное время каждого порыва моделируется.
-
-- Стволы наклоняются от основания. Снежные шапки и украшения остаются на ветках.
-- Ветер сносит лепестки, листья, капель с крыши, дождь и снег. Поток воздуха меняет наклон мокрых следов на стекле.
-- На озере ветер смещает рябь и искажает отражения. Лёд остаётся неподвижным.
-- Облака на разных высотах движутся с разной скоростью. Смена направления сохраняет пройденный путь облаков и тумана.
-- Стая замедляется при встречном ветре и выбирает направление перед следующим пролётом.
-
-Для сравнения в браузере откройте `?source=mock&scenario=autumn-leaves&p_windNorm=0.6&p_windDirDeg=270` и замените `270` на `90`. При включённом в системе ограничении анимаций деревья и листва неподвижны.
-
-### Снег и капель
-
-После снегопада снег остаётся на крыше и хвойных ветках. При потеплении ветки освобождаются
-быстрее крыши. Пока наверху есть снег и температура выше нуля, с карнизов падают капли.
-Чтобы посмотреть капель, выберите [мокрый снег](docs/previews/wet-snow-zero.png) в галерее.
-
-В данных Open-Meteo виджет читает почасовые суммы свежего снега за последние семь суток.
-Для OpenWeatherMap остаётся по одному наблюдению за час с пересчётом водного эквивалента.
-Нажмите на озеро, чтобы увидеть сумму и количество часов с данными. При неполной истории
-сумма относится только к известным часам. Это данные погодного сервиса. Высоту слоя на крыше
-и ветках оценивает сам виджет, учитывая порядок снегопадов, оседание и оттепели.
-В демонстрациях исходный слой зависит от заданных высоты снега и интенсивности осадков.
-
-### Как замерзает озеро
-
-Нажмите на середину озера, чтобы открыть [график температуры](docs/previews/lake.png).
-Каждый столбец показывает среднее за 24 часа. Правый столбец охватывает последние сутки.
-Голубой цвет обозначает мороз, золотой обозначает тепло.
-
-Open-Meteo отдаёт до 168 прошедших часов вместе с прогнозом. Для OpenWeatherMap виджет
-накапливает наблюдения локально. История хранится отдельно для каждой пары координат
-и источника. Пропуски исключаются из расчёта. Вес температуры уменьшается вдвое каждые
-трое суток. При взвешенной температуре от 0 до −12 °C лёд распространяется от берегов
-к середине, ниже −12 °C покрывает озеро целиком. Это художественная модель.
-Готовые сцены и симуляция используют температуру кадра и не меняют историю города.
-
-Лента показывает до 24 значений по шесть за раз. Листайте стрелками или проведите по прогнозу.
-Вкладка «На неделю» показывает минимумы и максимумы на общей шкале.
-Нажмите на час или день для просмотра подробностей. Закрыть карточку можно клавишей Esc.
-Кнопка с названием источника запрашивает свежие данные. При ошибке виджет отмечает устаревший
-прогноз, а при первом запуске предлагает повторить запрос.
-
-В галерее можно посмотреть [ливень](docs/previews/heavy-rain-windy.png), [изморозь](docs/previews/wmo-48.png),
-[туман](docs/previews/fog-valley.png), [закат](docs/previews/golden-hour-clear.png),
-[недельный прогноз](docs/previews/week.png) и [подробности на час](docs/previews/hour-detail.png).
-
-## Свои сцены и темы
-
-Скопируйте один файл из [примеров](docs/examples) в `WeatherScene\@Resources\extensions`
-и обновите скин. [Инструкция по расширениям](docs/extensions.md) описывает погоду, расписание
-по часам, календарные месяцы, праздничные даты и собственные рисунки.
-
-Через [условия](docs/conditions.md) можно объединить температуру, количество снега, фазу суток,
-дни недели и другие признаки. [Пример «Капель»](docs/examples/thaw.json) меняет цвета
-при оттепели и выбирает другую палитру в сумерках.
-
-<p align="center">
-  <img src="docs/previews/theme-space.png" width="31%" alt="День космонавтики">
-  <img src="docs/previews/theme-moon.png" width="31%" alt="Высадка на Луну">
-  <img src="docs/previews/theme-christmas.png" width="31%" alt="Рождество">
-</p>
-
-## Быстрый старт
-
-1. [Скачайте WeatherScene-Setup.exe](https://github.com/kostin-ak/weather-scene/releases/latest/download/WeatherScene-Setup.exe) для Windows 10/11 x64 с .NET Framework 4.8.
-2. Откройте файл и нажмите **Установить**. Если Rainmeter или Microsoft Edge WebView2 Runtime отсутствуют, понадобится интернет. Для установки Rainmeter Windows может запросить разрешение.
-3. На виджете нажмите на ползунки, выберите Open-Meteo и найдите город. До этого виджет показывает демонстрационную сцену.
-
-В комплект входят [WebView2 для Rainmeter](https://github.com/NSTechBytes/WebView2/releases/tag/v1.0.0) и WeatherVisibility. Когда виджет полностью закрыт окнами, анимация приостанавливается. [Как работает пауза](docs/occlusion.md).
-
-### Обновления из виджета
-
-В версии 0.3.0 и новее виджет раз в сутки проверяет стабильный выпуск на GitHub. На кнопке настроек появится бирюзовая точка. Откройте настройки, прочитайте список изменений и нажмите **Обновить до …**. Перед этим сохраните незавершённые правки. Rainmeter ненадолго закроется вместе с другими скинами, затем запустится снова.
-
-В разделе **Обновления** можно отключить автоматические проверки или нажать **Проверить** вручную. Проверка запрашивает только общедоступные сведения о релизе, без города и ключей API. Установщик загружается только по нажатию. Помощник сверяет номер версии, размер и SHA‑256 с данными GitHub. Если выпуск успел смениться, повторите проверку.
-
-На версии 0.2.0 один раз обновитесь вручную через EXE. Сохраняются `@Resources/config/settings.inc`, расширения, кэш и расположение виджета. Правки самого `WeatherScene.ini` заменяются. Перенесите свои параметры в секцию `[Variables]` файла `settings.inc`. Значение `VisibilityMeasure=Calc` оставляет паузу при перекрытии выключенной.
-
-Установщик пока без цифровой подписи. На [странице выпуска](https://github.com/kostin-ak/weather-scene/releases/latest) рядом с EXE опубликован файл SHA‑256. Для сравнения выполните в PowerShell в папке загрузки `Get-FileHash .\WeatherScene-Setup.exe`.
-
-Если используется портативный Rainmeter x64, запустите его перед установкой. Для рабочей копии со ссылкой на `skin/` используйте [сборку из исходников](#разработка). Установщик не записывает файлы поверх такой ссылки.
-
-## Настройка
-
-Правый клик по виджету → контекстное меню:
-
-- **Настройки…** — источник данных, город (с поиском через Open-Meteo
-  Geocoding), координаты, период опроса, единицы, ключ OWM. Там же кнопка
-  «определить моё местоположение» — координаты запрашиваются только по явному
-  нажатию, а не автоматически.
-- **Инструменты разработчика** — скраббер всех параметров сцены (`Ctrl+Shift+W`).
-- **Обновить данные сейчас**.
-
-Либо вручную: `skin/@Resources/config/settings.inc`. Этот файл в `.gitignore`
-и не перезаписывается при обновлении скина.
-
-### Ключ OpenWeatherMap
-
-OWM — второй, необязательный провайдер. Open-Meteo покрывает всё нужное без
-ключа и дополнительно даёт слоистую облачность, которой у OWM нет.
-
-Чтобы включить OWM: в настройках выберите источник `OpenWeatherMap` и вставьте
-ключ. Ключ пишется в `settings.inc` через `!WriteKeyValue`.
-
-**Ключ никогда не попадает в JavaScript.** URL с `appid` собирается внутри
-`WeatherScene.ini` подстановкой `#OwmApiKey#`, а запрос делает `curl.exe`
-через меру `RunCommand`. JS получает только признак «ключ задан» (`0`/`1`)
-из меры `MeasureOwmKeySet` и читает готовый JSON из `@Resources/cache/`.
-В DevTools → Network ключа не видно. `RainmeterAPI.Bang` умеет запускать произвольные процессы.
-
-Тарифы: `free` (без карты, два запроса — `/data/2.5/weather` и
-`/data/2.5/forecast`, шаг 3 часа) и `onecall` (`/data/3.0/onecall`, одним
-запросом, нужна карта). Переключается в `settings.inc` (`OwmPlan`).
-
-## Разработка
-
-```powershell
-npm run dev        # vite dev server, http://localhost:5173
-npm test           # модульные тесты Vitest
-npm run typecheck  # tsc --noEmit, strict
-npm run build      # проверка типов + сборка в skin/@Resources/dist + UTF-8 BOM
-npm run package    # установщик Windows x64 и SHA-256
-```
-
-### Сборка установщика и выпуск
-
-Для сборки нужны Windows x64, Node.js 24, Visual Studio Build Tools с C++ x64 и Windows SDK. Выполните `npm ci`, затем `npm run package`. Скрипт компилирует WeatherVisibility, сверяет SHA‑256 архива WebView2, собирает EXE системным компилятором C# и проверяет установку в отдельной временной папке. Результат находится в `build/WeatherScene-Setup.exe`, рядом лежит контрольная сумма. Для повторной проверки можно запустить EXE с `--self-test` и проверить код возврата.
-
-В пакет попадают только файлы приложения, плагины, лицензии и настройки из `settings.inc.example`. При чистой установке INI и настройки записываются в UTF‑16LE с BOM. Существующий файл настроек не перекодируется. При ошибке записи установщик пытается восстановить заменённые файлы. Установка внешних компонентов в этот откат не входит.
-
-[GitHub Actions](https://github.com/kostin-ak/weather-scene/actions/workflows/release.yml) проверяет ветку main и pull request на Windows. После сборки на чистой машине запускаются установка и обновление в Rainmeter. Для выпуска опишите изменения в `docs/release-notes.md`, затем обновите версию в `package.json`, `package-lock.json` и `skin/WeatherScene.ini`. После успешной проверки main отправьте тег вида `vX.Y.Z` с той же версией. Отдельное задание публикует проверенные EXE и SHA‑256 в GitHub Releases. Обычный push в main ничего не публикует.
-
-### Разработка в Rainmeter
-
-Для живой разработки с Rainmeter x64 установите [плагин WebView2](https://github.com/NSTechBytes/WebView2/releases/tag/v1.0.0) и выполните `npm ci`, `npm run build`, `npm run link`, `npm run visibility:install`. Загрузите WeatherScene.ini в Rainmeter. Скрипт link создаёт ссылку на папку `skin/`. Для проверки изменений пересоберите проект и обновите скин.
-
-## Проверки в браузере
-
-Команда `npm run dev` запускает Vite. Для просмотра без сети добавьте к адресу
-`?scenario=blizzard`. По умолчанию панель разработчика закрыта.
-
-```powershell
+```sh
+npm ci
+npm run dev
 npm test
 npm run build
+npm run check:extensions -- examples docs/examples
 npm run test:widget
+npm run test:backdrop
 ```
 
-Последняя команда поднимает локальный сервер с готовой сборкой и запускает изолированный
-профиль Edge через Playwright. Для другого браузера можно задать `BROWSER_CHANNEL=chrome`.
-Если указать папку в `WEATHER_SHOTS`, тест сохранит снимки всех сцен. Он также проверяет
-восстановление после сбоя сети, открытие настроек, сохранение города и запуск без WebGL2.
-В режиме без WebGL2 остаются прогноз, оформление и статичный фон для дня или ночи.
+Open the Vite URL with `?scenario=blizzard` for an offline preview. The browser tests use Edge or the browser set in `BROWSER_CHANNEL`. Run `node scripts/gallery.mjs` to regenerate the gallery with demo data. [Rendering measurements](docs/performance.md) cover GPU and CPU costs. [Window occlusion](docs/occlusion.md) explains how hidden widgets pause.
 
-### Dev-панель
+For development in Rainmeter x64, install the WebView2 plugin, build the project, then run `npm run link` and `npm run visibility:install`. Load WeatherScene.ini in Rainmeter. This creates a junction to `skin/`. The release installer refuses to overwrite a development junction. Rebuild and refresh the skin to use local changes.
 
-Открывается `Ctrl+Shift+W` или `?dev=1`. Три вкладки:
+### Build and publish
 
-- **параметры** — 25 слайдеров по `SceneParams`: высота и азимут солнца и луны,
-  фаза луны, три слоя облачности, осадки, доля снега, ветер и порывы, дымка,
-  температура, мороз, жара, конденсат, гроза;
-- **кадр** — 18 слайдеров по производным величинам: иней, плотность и скорость
-  капель, плёнка конденсата, звёзды, bloom, марево, число и скорость частиц,
-  брызги, горизонт;
-- **рендер** — 13 слайдеров по настройкам рендера: рефракция, блик, порог и
-  сила bloom, экспозиция, зерно, скругление, раскачка, толщина дождя, размер
-  снега.
+On Windows x64 install Visual Studio Build Tools with C++ x64 and a Windows SDK. Run `npm run package` after `npm ci`. The script builds the native plugin, verifies the WebView2 archive and compiles both executables. It runs isolated installation, update and rollback tests. Find the installer and checksum in `build/`. Local settings, extensions and cache stay out of the package.
 
-Двойной клик по слайдеру снимает переопределение и возвращает параметр под
-управление данных. Переопределённые подсвечены жёлтым.
+[GitHub Actions](.github/workflows/release.yml) tests pull requests and main, including a real Rainmeter installation on a disposable Windows runner. For a release, update `package.json`, `package-lock.json`, `skin/WeatherScene.ini` and [release notes](docs/release-notes.md). Push a matching `vX.Y.Z` tag after CI passes. The release job publishes the verified installer and checksum. Run [Test published update](.github/workflows/test-upgrade.yml) to exercise the in-widget upgrade against the public release.
 
-Кнопки: **время** (заморозить погодное время, анимация при этом продолжается),
-**auto-cycle** (перебирать сценарии с кросс-фейдом — главный инструмент
-проверки плавности переходов), **молния** (принудительный разряд), **сброс**.
+## License
 
-Снизу — HUD (fps, интервал кадра, ступень качества, масштаб, октавы, число
-частиц, GPU) и поле со ссылкой на текущее состояние.
-
-### Состояние адресуется URL-ом
-
-Любой кадр воспроизводится ссылкой:
-
-```
-?dev=1&scenario=blizzard&seed=42&fz=1&p_solarElevation=4&d_frostAmount=0.5&t_exposure=1.1
-```
-
-- `scenario` — эталонный сценарий,
-- `seed` — детерминированный сид шума,
-- `fz=1` — заморозка времени, `ac=1&cycle=N` — auto-cycle,
-- `p_<имя>` — переопределение параметра, `d_<имя>` — производной, `t_<имя>` — настройки рендера.
-
-Это не косметика: без воспроизводимости состояния невозможно ни сообщить о
-баге, ни сравнить два кадра, ни настроить переход.
-
-## Эталонные сценарии
-
-Галерея объединяет 12 файлов `src/mocks/scenarios/*.json` и 25 вариантов из `src/mocks/catalog.ts`. Они охватывают 28 кодов из `src/data/wmo.ts`. Каждый сценарий описывает текущее
-состояние (почасовой и суточный ряды достраиваются вокруг него), поэтому файл
-читается и правится руками.
-
-| Сценарий | Что проверяет |
-|---|---|
-| `spring-orchard` | цветение после накопления тепла |
-| `autumn-leaves` | листопад и накопление листвы на берегу |
-| `after-rain` | влажный берег через два часа после ливня |
-| `migrating-birds` | перелёт птиц после нескольких спокойных дней |
-| `clear-noon-summer` | пик жары, чистое небо, максимум bloom и UV |
-| `golden-hour-clear` | палитру заката: нет ли грязного провала при смешении |
-| `overcast-drizzle-cold` | desaturation неба, конденсат на стекле |
-| `heavy-rain-windy` | длину штриха, снос, брызги, мокрый блик |
-| `thunderstorm-night` | стохастику молний, подсветку облаков изнутри |
-| `wet-snow-zero` | смешивание дождя и снега при snowMix≈0.6 |
-| `blizzard` | экстремум по четырём параметрам сразу |
-| `frost-clear-night` | рост кристаллов инея от краёв, звёзды сквозь них |
-| `heat-haze` | верх температурного грейда, тепловое марево |
-| `fog-valley` | растворение силуэта в мгле, максимальная плёнка |
-| `dust-haze` | дымку без конденсата (высокий fogNorm, нулевой film) |
-| `aurora-night` | максимально тёмное небо, starVisibility≈1 |
-
-У каждого есть `overrides` — жёсткие переопределения параметров сцены. Они
-нужны для воспроизводимости: `solarHour` задаёт солнечное время, но высота
-солнца зависит ещё и от склонения, то есть от реальной даты. Без override
-«золотой час» в июне и в декабре выглядел бы по-разному.
-
-Чтобы добавить сценарий без сборки, используйте [расширение](docs/weather-extension.md).
-Для включения сценария в исходный каталог скопируйте один из его файлов, поменяйте `id`, `label` и
-`current`. Пересоберите (`npm run build`) — сценарии подхватываются через
-`import.meta.glob`, править код не нужно.
-
-## Архитектура
-
-```
-платформа       RainmeterAdapter ←→ WebView2 plugin (RainmeterAPI.Bang)
-                 BrowserAdapter   ←→ URLSearchParams + localStorage
-      │          единый интерфейс: settings, log, bang, reload, readCachedJson
-      ▼
-данные           провайдеры → WeatherSnapshot (единственная внутренняя модель)
-                 Open-Meteo (fetch, без ключа) | OWM (RunCommand+curl)
-                 mock (сценарии) | synthetic (эволюционирует во времени)
-      │          deriveTargetParams → SceneParams (всё в 0..1)
-      ▼
-сглаживание      SpringBank: критически демпфированные пружины, τ на параметр
-      │          buildSceneFrame → SceneFrame (палитры, частицы, стекло)
-      ▼
-сцена            WebGL2
-                 sky → clouds → horizon → bolt → droplets → glass → particles
-                 bloom отдельной веткой (bright + blurH + blurV)
-      │
-      ▼
-UI               DOM/CSS поверх канваса: пейзаж, свет, температура, прогноз и настройки
-```
-
-Ключевые решения и почему они такие:
-
-**WebGL2, а не CSS.** Мокрое стекло требует *рефракции* — смещения выборки
-сцены по нормали поля высот капель. `backdrop-filter: blur()` так не умеет
-в принципе: он не может сэмплировать вывод WebGL-канваса. CSS-вариант дал бы
-мыльные пятна вместо капель-линз.
-
-**Частицы интегрируются в вершинном шейдере.** Позиция — чистая функция
-`(seed, time)`, поэтому стоимость на CPU не зависит от числа частиц вообще:
-меняется только `count` в `drawArraysInstanced`. Побочное свойство — кадр
-детерминирован, и при изменении числа частиц оставшиеся не «прыгают».
-
-**Капли процедурные, а не stateful.** План предполагал ping-pong FBO с
-адвекцией и слиянием. Сделано без состояния, и это осознанное отклонение:
-(1) детерминированность — кадр воспроизводим по `?seed=`, а содержимое
-stateful-буфера зависит от истории; (2) не нужен сброс при смене сценария;
-(3) один FBO вместо двух. Визуально результат тот же.
-
-**Два независимых такта.** `animTime` (из `performance.now()`) движет облака,
-частицы и капли. `weatherNow` (из `Date.now()` или замороженное) движет
-астрономию. Если их объединить, заморозка времени в dev-панели остановила бы
-и дождь, и настраивать статику стало бы невозможно.
-
-**Производные величины пересчитываются после наложения overrides.**
-`daylight` — чистая функция от `solarElevation`, поэтому она вычисляется
-внутри `buildSceneFrame`, а переопределения параметров применяются *до* него.
-Иначе сцена становится внутренне противоречивой: солнце над горизонтом, но
-`night=1` и видны звёзды. Ровно этот баг давал почти чёрный кадр при `elev=+4°`.
-
-**Линейное пространство цвета.** Все палитры переводятся в linear перед
-загрузкой в uniform, смешение и освещение считаются в linear, а в sRGB
-возвращает только финальный проход `glass.frag`. Иначе bloom и облака дают грязь.
-
-## Производительность
-
-[Метель с кэшированием](docs/performance.md#метель-и-кэширование) сохраняет 900 частиц, пять октав облаков и исходное разрешение. При полном ледоставе виджет сохраняет неподвижные небо и рельеф в текстуре. Шейдер пропускает расчёт облаков за непрозрачными склонами. Для первых двух октав он использует таблицу значений шума. Порывы, освещение облаков и движение снега продолжают обновляться с частотой сцены.
-
-[Профилирование композиции в Rainmeter](docs/performance.md#композиция-в-rainmeter) включает показания частоты и мощности всей видеокарты. Четыре группы елей движутся в отдельных слоях. При 380 × 620 и DPR 1 видимая часть WebGL занимает холст 380 × 341 с исходным размером пикселя. Панель прогноза сохраняет полное разрешение.
-
-[Замеры четырёх погодных сцен](docs/performance.md#освещение-и-погодные-эффекты) охватывают метель, ливень, туман и изморозь. Небо и суша теперь сохраняются и при открытой воде. Для неподвижной росы кэшируются смещение луча и блик, а движущиеся капли рассчитываются напрямую. Туман использует общую с облаками таблицу шума.
-
-Команда `npm run test:backdrop` сравнивает пиксели двух путей рендера в Edge для четырёх погодных сцен. Если доступно расширение `EXT_disjoint_timer_query_webgl2`, тест также измеряет время GPU для групп кадров.
-
-[Результаты в Rainmeter](docs/performance.md) содержат нагрузку на процессор и движок 3D
-для пяти погодных сцен. В каждом случае измерения сделаны с динамической подсветкой и без неё.
-Отдельно [проверена капель](docs/snow-bench.md) при мокром снеге с 887 частицами.
-
-В Edge при размере 380 × 620 проверены морозная ночь и метель с 900 частицами.
-При включении и отключении карты света диагностический счётчик показывал 30 кадров/с, 33,3 мс,
-L0. Сравнение проводилось при лимите 30 кадров/с. Оно не измеряет затраты энергии или время работы GPU.
-
-Карта света в `src/ui/lighting.ts` имеет размер 380 × 320 с гирляндой и 160 × 80 при подсветке одного домика. Координаты ламп общие с SVG в
-`landscape.ts`. Градиенты пересчитываются при изменении оформления, освещения, тумана,
-снежного покрова или состояния окон. Мерцание обновляется в цикле сцены, до 15 раз в секунду.
-При системной настройке уменьшения движения мерцание отключается, частота сцены ограничивается
-15 кадрами/с. При скрытии документа цикл кадров останавливается. Обновление данных ведёт
-отдельный таймер `WeatherPoller`, который отбрасывает ответы прежнего источника.
-
-Лестница автодеградации: если средний интервал между кадрами превышает целевой
-в 1.55 раза, снижается масштаб внутреннего рендера (1.0 → 0.75 → 0.55 → 0.45),
-число октав FBM (5 → 2), бюджет частиц (1.0 → 0.2), отключается bloom.
-Подъём качества медленный и только при устойчивом запасе — иначе система
-колеблется между ступенями и картинка пульсирует.
-
-Измеряется **интервал между кадрами**, а не время внутри `render()`: вызовы
-`drawArrays` лишь складывают команды в очередь, работа идёт на GPU асинхронно,
-поэтому замер «вокруг draw calls» давал ~0.1 мс и fps=10000, и лестница
-деградации не срабатывала никогда.
-
-## Как проверить, что рисуется
-
-Объективная проверка, не требующая смотреть на экран:
-
-```powershell
-Rainmeter.exe !CommandMeasure MeasureWebView "Execute window.__wsProbe()"
-```
-
-В лог Rainmeter попадёт строка вида:
-
-```
-probe ok mean=0.5080 max=0.860 nonBlack=100% top=0.6378 bottom=0.1669
-fbo=380x620 fps=30 intervalMs=33.9 q=L0 scale=1.00 oct=5 parts=900
-| elev=6.0 az=190 day=1.00 cloud=1.00 precip=0.84 stars=0.00 horizon=0.74
-temp=-14.0C code=75
-```
-
-`probe()` читает сетку 8×8 пикселей из `sceneFbo` и возвращает статистику
-яркости. Параметры сцены пишутся рядом с ней намеренно: «почти чёрный кадр» —
-это ошибка рендера или просто ночь при ясном небе? Без `elev` и `day` отличить
-нельзя. Вызывается автоматически через 4 с после старта.
-
-## Rainmeter + WebView2: что известно
-
-Всё ниже проверено на этой машине, а не взято из документации. Журнал
-найденных дефектов, измерения и детали — в [`docs/NOTES.md`](docs/NOTES.md).
-
-**Virtual host работает, и это меняет всё.** `HostPath=#@#` + `HostSecurity=1`
-+ `HostOrigin=0` дают origin `https://weatherscene` вместо `null`. То есть
-есть secure context, работает `localStorage` и `fetch` к сторонним API не
-упирается в CORS. Проверено: запрос к Open-Meteo из страницы прошёл, 327 мс,
-168 почасовых точек.
-
-**`file://` для этого проекта не годится** — на нём `isSecureContext=false`,
-WebGL2 доступен, а вот fetch к внешнему API и localStorage нет.
-
-**Ровно одна мера WebView2 на скин.** Опция `Clickthrough` общая на инстанс,
-поэтому две меры конфликтовали бы.
-У нас одна мера `MeasureWebView` + метр `MeterBounds`, задающий габариты окна.
-
-**`HostTransparency` не трогали.** Плагин подменяет им системную переменную
-`HostTransparency` Rainmeter, а у неё
-[незакрытый баг](https://forum.rainmeter.net/viewtopic.php?t=46919) — при
-`Clickthrough=2` окно перестаёт получать мышь. Прозрачность у нас обеспечивается
-самим WebGL: `premultipliedAlpha: true` в канвасе, `clearColor(0,0,0,0)` и
-маска скруглённой карточки по SDF в `glass.frag`.
-
-**Плагин добавляет `RainmeterAPI` во все фреймы**,
-и `RainmeterAPI.Bang` умеет запускать процессы. Отсюда правило: никаких
-сторонних скриптов, шрифтов и CDN в странице. Шрифты системные (Segoe UI
-Variable), иконочные глифы — инлайновый SVG, погода — свой код. Секретов
-в JS нет: ключ OWM живёт только в `.ini`.
-
-**Банги из JS асинхронны и требуют `await`.** Ошибки из `RunCommand` приходят
-через `FinishAction` → `OnCommandFinish`, а не как возвращаемое значение.
-
-**Семантика `!Log` по уровню:** `error` → `ERRO`, `warning`/`notice` → `WARN`,
-остальное → `NOTE`. Все четыре уровня работают, это наш основной канал
-диагностики.
-
-**Кэш WebView2 aggressively держит подресурсы.** `index.html` перечитывается,
-а JS с фиксированным именем (`assets/app.js`) отдаётся из кэша, и пересборка
-не подхватывается. Симптом обманчивый: кажется, что новый код падает, хотя он
-просто не загрузился. Поэтому в именах ассетов есть хэш (`app-[hash].js`),
-а бандл пишет в лог свой `BUILD_ID`.
-
-**Кириллица в `.ini`/`.inc`/`.ps1` требует UTF-8 BOM.** Без BOM Rainmeter читает
-файл как ANSI и портит текст, а PowerShell 5.1 не может разобрать скрипт.
-`scripts/ensure-bom.mjs` проставляет BOM автоматически и вызывается из
-`npm run build`. Расширение `.example` тоже обрабатывается — иначе копия
-`settings.inc.example` осталась бы без BOM.
-
-**`Calc`-мера не умеет `Len()`.** Строковых функций в формулах Rainmeter нет
-вообще, поэтому признак заданного ключа делается через `Measure=String` +
-`RegExpSubstitute` + `Substitute`. Порядок замен принципиален: сначала
-непустая строка → `1`, и только потом пустая → `0`.
-
-**Rainmeter кэширует список конфигов.** Новый `.ini` в папке скина не виден
-до `!RefreshApp` — иначе `!ActivateConfig` отвечает «exists, but is not
-available».
-
-## Ограничения v0.1
-
-- **Полярное сияние не рендерится.** Нужен Kp-индекс, которого нет ни у
-  Open-Meteo, ни у OWM. Рабочий путь для v0.2: бесплатный и бескключевой
-  продукт NOAA SWPC `services.swpc.noaa.gov/text/wwpviec_k-index.txt` (или
-  JSON-вариант `products/noaa-planetary-k-index.json`), поле `kpIndex` в
-  `WeatherSnapshot`, и отдельный аддитивный проход поверх неба, видимый только
-  при `starVisibility > 0.5` и `Kp >= 4`. Сценарий `aurora-night` уже готовит
-  под него максимально тёмное небо.
-- **OWM ни разу не проверялся на реальном ответе** — для него нужен ключ,
-  которого на машине нет. Тесты в `src/data/providers/owm.ts` построены на
-  рукописных фикстурах по документированной схеме и проверяют парсинг и
-  краевые случаи, но не совпадение с живым API. Как только ключ появится,
-  стоит снять настоящую фикстуру по образцу `openmeteo.test.ts`.
-- **OWM не отдаёт слоистую облачность**, только суммарную. Трёхслойный
-  параллакс на OWM деградирует: `cloudLow = total`, `cloudMid = total×0.6`,
-  `cloudHigh = total×0.4`. Это главная причина, по которой Open-Meteo —
-  основной провайдер.
-- **Бесплатный тариф OWM** даёт шаг 3 часа вместо 1 и не отдаёт точку росы,
-  UV, радиацию и CAPE. Суточные агрегаты считаются из трёхчасового ряда,
-  недостающие величины сцена заменяет оценками.
-- **Название локации читается из `.ini` с ремонтом кодировки.** Мост плагина
-  отдаёт UTF-8 как CP1251, поэтому `core/encoding.ts` восстанавливает строку.
-  Ремонт самовалидирующий (четыре независимых условия), но если у плагина
-  поменяется поведение, строка `encoding:` в логе Rainmeter сразу покажет,
-  что именно приходит.
-- **Диагностика `_Spike.ini`** оставлена в репозитории намеренно: она проверяет
-  связку плагина и Rainmeter без сборки приложения и нужна при обновлении плагина.
-  В релизный staging не попадает.
-- В браузере ввод ключа OWM отключён. В Rainmeter он записывается в локальные настройки.
-- Время демонстраций привязано к солнечному часу сценария. Для демоданных используется
-  часовой пояс компьютера, для живых данных смещение возвращает поставщик погоды.
-
-## Структура
-
-```
-src/
-  core/math.ts        clamp, smoothstep, лог-шкала осадков, шум, ГПСЧ, sRGB
-  data/
-    types.ts          WeatherSnapshot, SceneParams, SceneFrame, UiValues
-    wmo.ts            коды погоды: 0..99, русские подписи, категории
-    units.ts          °C, м/с, км/ч, мм рт. ст., гПа, UV, видимость, часы
-    solar.ts          NOAA-алгоритм: восход/закат, позиция солнца, фаза луны
-    smoother.ts       критически демпфированная пружина, τ на параметр
-    derive.ts         погода → SceneParams → SceneFrame, палитры, переходы
-    poller.ts         интервалы опроса, повторные запросы и смена источника
-    providers/
-      types.ts        интерфейс WeatherProvider + защитные хелперы парсинга
-      openmeteo.ts    основной провайдер, fetch без ключа
-      owm.ts          второй провайдер, читает кэш от RunCommand+curl
-      mock.ts         сценарии + достройка почасовых и суточных рядов
-      synthetic.ts    погода, эволюционирующая во времени из шума
-  mocks/              каталог и JSON-сценарии
-  platform/
-    adapter.ts        PlatformAdapter, WidgetSettings, DEFAULT_SETTINGS
-    extensions.ts     индекс и чтение JSON-файлов
-    rainmeter.ts      RainmeterAPI.Bang через прокси, Read*String, запись настроек
-    browser.ts        URL-параметры + localStorage, прямые запросы fetch
-    index.ts          выбор адаптера
-  scene/
-    gl.ts             WebGL2: программы с кэшем uniform'ов, FBO, инстансинг
-    shaders.ts        сборка исходников (#version + precision + common + тело)
-    shaders/*.glsl    11 шейдеров
-    projection.ts     проекция солнца и луны на плоскость карточки
-    lightning.ts      пуассоновский процесс разрядов, фрактальная ломаная
-    tuning.ts         настройки, тюнятся в dev-панели в рантайме
-    engine.ts         WebGL2, бюджет разрешения, лестница качества, probe
-    backdrop.ts       небо, рельеф и замёрзшее озеро в одной текстуре
-    lattice.ts        таблица узлов шума для облаков
-  ui/
-    glyphs.ts         инлайновые SVG-глифы по WMO-кодам
-    hourly.ts         почасовая лента
-    widget.ts         сводка и управление виджетом
-    calendar.ts       праздничные даты и времена года
-    conditions.ts     проверка и компиляция условий для тем
-    custom.ts         правила расширений и выбор оформления
-    celebrations.ts   векторный декор праздников
-    space.ts          запуск ракеты и лунная экспедиция
-    lighting.ts       карта света и координаты ламп
-    landscape.ts      передний план и декорации
-    gallery.ts        выбор темы и временная смена погоды
-    forecast.ts       навигация по часам и дням
-    devpanel.ts       скраббер параметров + HUD + URL-состояние
-    settings.ts       панель настроек, поиск города, запись ключа
-    styles.css, devpanel.css, settings.css
-skin/
-  WeatherScene.ini    скин: переменные, RunCommand+curl, WebView2
-  @Resources/config/settings.inc[.example]
-  @Resources/dist/    артефакт сборки (в git не попадает)
-  _Spike.ini          диагностика плагина
-scripts/
-  link-skin.ps1       junction в папку скинов (основной путь)
-  deploy.ps1          запасной путь: сборка прямо в папку скинов
-  check-widget.mjs    проверка сборки в браузере
-  measure-widget.ps1  замеры процессов Rainmeter и WebView2
-  build.ps1           тесты + сборка + BOM
-  ensure-bom.mjs      UTF-8 BOM для .ini/.inc/.ps1/.example
-```
-
-## Лицензия
-
-[MIT License](LICENSE) © 2026 kostin-ak. При распространении копий или существенных частей
-программы сохраняйте уведомление об авторском праве и текст лицензии.
+[MIT](LICENSE) © 2026 kostin-ak. Keep the copyright and permission notice when redistributing copies or substantial portions. The bundled WebView2 plugin carries its [own MIT notice](installer/WebView2-LICENSE.txt).

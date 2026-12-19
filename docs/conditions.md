@@ -1,24 +1,20 @@
-# Когда применять оформление
+**English** | [<kbd> Русский </kbd>](ru/conditions.md)
 
-Скопируйте [thaw.json](examples/thaw.json) в папку `WeatherScene\@Resources\extensions`,
-обновите скин и выберите «По календарю». Для проверки откройте в галерее сцену
-«Мокрый снег, около нуля». Акцент станет бирюзовым или золотистым в зависимости от времени.
-После переключения на морозную ночь правило перестанет действовать.
+# Theme conditions
 
-## Проверка без запуска Rainmeter
+Copy [thaw.json](examples/thaw.json) into `WeatherScene\@Resources\extensions`, refresh the skin and select calendar mode. Preview wet snow near freezing. The accent changes between turquoise and gold with time. Switching to a frosty night deactivates the rule.
 
-В корне проекта выполните `npm run check:extensions -- docs/examples` для всех примеров.
-Можно передать путь к одному JSON или несколько путей через пробел. Без аргументов команда
-проверит папку расширений скина. Ошибки выводятся с именем файла, код возврата при ошибке равен 1.
-Команда проверяет структуру и условия. Чтобы увидеть оформление, выберите тему в галерее.
+## Validate without Rainmeter
 
-## Пример
+Run `npm run check:extensions -- docs/examples` at the project root. Pass individual JSON files or space-separated paths. Without arguments it checks the installed extension directory in this project. Invalid files print their name and cause exit code 1. Validation covers syntax and conditions. Use the gallery for a preview.
+
+## Example
 
 ```json
 {
   "type": "rule",
   "id": "winter-lights",
-  "label": "Огни у озера",
+  "label": "Lake lights",
   "priority": 25,
   "when": {
     "all": [
@@ -40,54 +36,41 @@
 }
 ```
 
-Время и день недели определяются в городе прогноза. После полуночи уже действует следующий день недели.
-Начальная минута включена, конечная исключена. Для конца суток допустимо `24:00`.
 
-## Логика
+Time and weekdays use forecast local time. After midnight the next weekday applies. Start minutes are inclusive, end minutes exclusive. `24:00` is valid only for an end.
 
-* `all` требует выполнения всех условий, `any` хотя бы одного. `not` меняет результат вложенного условия на обратный.
-* `eq` и `ne` проверяют равенство и неравенство без преобразования типов. `in` проверяет вхождение в список.
-* `lt`, `lte`, `gt`, `gte` сравнивают числа. `between` принимает две границы в порядке возрастания и включает обе.
-* Для полей с неизвестным значением можно сравнивать с `null` через `eq`, `ne` или `in`. Числовое сравнение с отсутствующим значением ложно.
-* `when` обязателен для `rule`. Для `day`, `month`, `holiday` он дополняет календарное условие. Сценарии `weather` поставляют погоду и не выполняют правила.
+## Logic
 
-## Доступные поля
+- `all` requires every child, `any` requires one, `not` reverses its child.
+- `eq`, `ne` and `in` test strict equality, inequality and membership.
+- `lt`, `lte`, `gt` and `gte` compare numbers. `between` includes both ordered bounds.
+- Compare nullable fields to `null` with `eq` or `ne`. Numeric comparisons fail on missing data.
+- `rule` requires `when`. For `day`, `month` and `holiday`, it supplements calendar checks. `weather` supplies data only.
 
-| Группа | Имена и единицы |
+## Available fields
+
+| Group | Fields and units |
 |---|---|
-| Календарь | `date` в виде MM-DD или YYYY-MM-DD, `month` 1–12, `day` 1–31, `weekday` от 1 (понедельник) до 7 |
-| Сезон | `season` принимает winter, spring, summer, autumn с учётом полушария |
-| Свет | `solarElevation` в градусах, `phase` принимает day от −0,833°, twilight от −6° до −0,833°, night ниже −6°. `isDay` берётся из данных погоды |
-| Лёд и снег | `ice` и `drip` от 0 до 1, `roofSnowCm` и `branchSnowCm` в см по модели, `snowfallCm` в см за доступные часы недели, `snowHours` от 0 до 168 |
-| Растения | `bloom` (цветение), `autumn` (листва на деревьях), `leafFall` (листопад), `litter` (листья на земле) от 0 до 1 |
-| Вода и тепло | `rainfallMm` (мм дождя и ливней), `rainHours` (число часов с данными, включая сухие), `puddles` (лужи от 0 до 1), `heatDays` (градусо-сутки выше +5 °C с ограничением температуры +25 °C) |
-| Птицы | `birds` от 0 до 1 оценивает условия полёта. Стая видна периодически при положительной высоте Солнца |
-| Температура | `tempC`, `feelsLikeC`, `dewPointC` в °C, `pressureHpa` в гПа, `humidity` от 0 до 1 |
-| Ветер | `windMs`, `gustMs` в м/с, `windDirDeg` в градусах |
-| Осадки | `code` WMO, `precipMmH`, `rainMmH` в мм/ч, `snowCmH` в см/ч, `precipProb`, `snowMix` от 0 до 1, `snowDepthM` и `freezingLevelM` в м или null |
-| Небо | `cloudLow`, `cloudMid`, `cloudHigh`, `cloudTotal` от 0 до 1, `visibilityM`, `uvIndex`, `shortwaveWm2`, `cape` |
-| Астрономия | `moonPhase` от 0 до 1, `sunrise`, `sunset`, `moonrise`, `moonset` в секундах Unix. Возможен null |
-| Источник | `locationName`, `lat`, `lon`, `source` (openmeteo, owm, mock, synthetic), `stale` (true/false), `asOf` в секундах Unix, `tzOffsetSec` |
+| Calendar | `date` MM-DD or YYYY-MM-DD, `month` 1–12, `day` 1–31, `weekday` 1 (Monday) to 7 |
+| Season | `season` winter, spring, summer or autumn by hemisphere |
+| Light | `solarElevation` degrees, `phase` day from −0.833°, twilight from −6° until day, night below −6°, `isDay` from provider |
+| Ice and snow | `ice`, `drip` 0–1, estimated `roofSnowCm`, `branchSnowCm`, weekly `snowfallCm` over available hours, `snowHours` 0–168 |
+| Plants | `bloom`, `autumn` (tree foliage), `leafFall`, `litter` (ground leaves) 0–1 |
+| Water and warmth | `rainfallMm` rain and showers, `rainHours` observations including dry hours, `puddles` 0–1, `heatDays` degree days above 5 °C capped at 25 °C |
+| Birds | `birds` flight suitability 0–1. Flocks appear intermittently above zero solar elevation |
+| Air | `tempC`, `feelsLikeC`, `dewPointC` °C, `pressureHpa` hPa, `humidity` 0–1 |
+| Wind | `windMs`, `gustMs` m/s, `windDirDeg` degrees |
+| Precipitation | WMO `code`, `precipMmH`, `rainMmH` mm/h, `snowCmH` cm/h, `precipProb`, `snowMix` 0–1, `snowDepthM`, `freezingLevelM` metres or null |
+| Sky | `cloudLow`, `cloudMid`, `cloudHigh`, `cloudTotal` 0–1, `visibilityM`, `uvIndex`, `shortwaveWm2`, `cape` |
+| Astronomy | Nullable `moonPhase` 0–1 and Unix seconds `sunrise`, `sunset`, `moonrise`, `moonset` |
+| Source | `locationName`, `lat`, `lon`, `source` (openmeteo, owm, mock, synthetic), `stale` true/false, `asOf` Unix seconds, `tzOffsetSec` |
 
-В примере [Прояснение после дождя](examples/after-rain.json) учитываются лужи, количество
-выпавшего дождя, текущие осадки и высота Солнца. Для проверки используйте сцену «Лужи после ливня».
+Try [Clearing sky](examples/after-rain.json) with rain puddles to test pooled water, recent rain, current precipitation and sun altitude. Require full weekly snowfall coverage with `{"field":"snowHours","op":"eq","value":168}`. Demos use scene parameters for ice, snow and drips without accumulating history.
 
-Для проверки полного недельного снегопада добавьте `{"field":"snowHours","op":"eq","value":168}`.
-В демонстрациях история не копится. Лёд, слой снега и капель зависят от параметров выбранной сцены.
+## Layering and performance
 
-## Наложение и производительность
+Automatic matches apply by ascending `priority` from −1000 to 1000. Month defaults to 10, day to 20, holiday to 30 and rule to 40. Ties follow registration order. Built-in holidays precede custom priority 30. Later matches replace specified fields only, including entire `paths` arrays. An empty array clears artwork.
 
-В режиме «По календарю» совпадения накладываются в порядке возрастания `priority` от −1000 до 1000.
-Стандартные значения равны 10 для месяца, 20 для часов, 30 для праздника, 40 для правила.
-При равном приоритете применяется порядок регистрации. Встроенный праздник применяется перед
-пользовательскими темами приоритета 30. Позднее совпадение заменяет только заданные поля.
-Массив `paths` заменяется целиком, пустой массив убирает рисунок.
+Up to 16 `variants` each have `when` and [paint fields](extensions.md). Matches apply in order. Manual selection bypasses the main condition and keeps variants dynamic.
 
-В одной теме можно перечислить до 16 вариантов `variants`. Каждый содержит собственное `when`
-и поля из [формата темы](extensions.md). Подходящие варианты применяются по очереди.
-При ручном выборе темы её основное условие пропускается, варианты остаются динамическими.
-
-При загрузке скин проверяет дерево и строит функции сравнения. На одно условие допускается
-8 уровней, 64 узла, до 16 детей в группе и до 32 значений в списке. Ошибка отклоняет
-файл целиком. Условия пересматриваются при обновлении погоды, смене минуты и выборе темы.
-Рисунок перестраивается только при изменении оформления. Выражения не исполняют код из файла.
+Loading validates and compiles comparisons. Limits per condition are depth 8, 64 nodes, 16 children per group and 32 values per list. Invalid input rejects the file. Weather updates, minute changes and theme choices trigger checks. Artwork updates only on style changes. Expressions cannot run file code.
