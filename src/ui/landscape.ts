@@ -2,7 +2,7 @@ import { celebrations } from './celebrations.ts'
 import { tree, wire } from './lighting.ts'
 
 // Передний план строится один раз. Все координаты заданы для окна 380 × 620.
-function conifer(x: number, y: number, h: number): string {
+function conifer(x: number, y: number, h: number, ornaments = ''): string {
   let branches = ''
   let caps = ''
   for (let i = 0; i < 12; i++) {
@@ -16,11 +16,20 @@ function conifer(x: number, y: number, h: number): string {
     }
     branches += `M0 ${top} l${w * 0.52} 10 -2 -.6 L${w} ${top + 18} l${-w * 0.45} -2 1 2 L0 ${top + 16} l${-w * 0.6} 3 1 -3 L${-w} ${top + 18} l${w * 0.55} -9 -2 1Z`
   }
-  return `<g transform="translate(${x} ${y - h}) scale(${h / 100})"><path d="M-1 15h2v85h-2Z${branches}"/><path class="snow-caps" d="${caps}"/></g>`
+  return `<g>
+    <g transform="translate(${x} ${y - h}) scale(${h / 100})"><path d="M-1 15h2v85h-2Z${branches}"/><path class="snow-caps" d="${caps}"/></g>
+    ${ornaments}
+  </g>`
 }
 
-function grove(coords: number[][]): string {
-  return coords.map(([x, y, h]) => conifer(x!, y!, h!)).join('')
+function grove(coords: number[][], decoratedX?: number): string {
+  // Четыре небольших слоя. Опорная линия каждого скрыта за берегом.
+  return [false, true].map(right => {
+    const base = decoratedX ? (right ? 318 : 314) : (right ? 289 : 277)
+    const trees = coords.filter(([x]) => (x! > 190) === right)
+      .map(([x, y, h]) => conifer(x!, y!, h!, x === decoratedX ? treeOrnaments() : '')).join('')
+    return `<g class="conifer-sway" style="transform-origin:0px ${base}px">${trees}</g>`
+  }).join('')
 }
 
 function stringLights(): string {
@@ -39,8 +48,20 @@ function garland(): string {
     <path d="M49 255l12-12 10 12h21" stroke="#ffe1a1" stroke-width="2" stroke-linecap="round" stroke-dasharray=".3 4" fill="none"/>`
 }
 
+function treeOrnaments(): string {
+  return `<g class="festive">
+      <g class="tree-lights">${stringLights()}</g>
+      <path class="tree-star" fill="#fff1ac" d="M345 191l2 6 6 .5-5 4 2 6-5-4-5 4 2-6-5-4 6-.5Z"/>
+    </g>
+    <g class="ornament" transform="translate(345 202)">
+      <path class="hearts" fill="#ff8499" d="M0 8C-22-5-5-15 0-6C5-15 22-5 0 8Z"/>
+      <g class="spring" fill="#ffc4d5">${[0, 72, 144, 216, 288].map((a) => `<ellipse transform="rotate(${a})" cy="-5" rx="3.6" ry="5"/>`).join('')}<circle r="3" fill="#ffdb72"/></g>
+      <g class="halloween"><ellipse rx="10" ry="8" fill="#ff9438"/><path d="M-7 0l3-4 3 4M7 0 4-4 1 0M-5 2Q0 8 5 2" fill="#2a1729"/></g>
+    </g>`
+}
+
 export function landscape(): string {
-  return `<svg class="landscape" viewBox="0 0 380 620" preserveAspectRatio="none" aria-hidden="true">
+  return `<svg class="landscape landscape-sway" viewBox="0 0 380 620" preserveAspectRatio="none" aria-hidden="true">
     <g class="far-trees">${grove([
       [1, 279, 85],
       [12, 276, 58],
@@ -93,18 +114,9 @@ export function landscape(): string {
         [345, 318, 119],
         [365, 321, 91],
         [380, 315, 144],
-      ])}
+      ], 345)}
     </g>
     <g class="nature-still"></g>
     ${celebrations()}
-    <g class="festive">
-      <g class="tree-lights">${stringLights()}</g>
-      <path class="tree-star" fill="#fff1ac" d="M345 191l2 6 6 .5-5 4 2 6-5-4-5 4 2-6-5-4 6-.5Z"/>
-    </g>
-    <g class="ornament" transform="translate(345 202)">
-      <path class="hearts" fill="#ff8499" d="M0 8C-22-5-5-15 0-6C5-15 22-5 0 8Z"/>
-      <g class="spring" fill="#ffc4d5">${[0, 72, 144, 216, 288].map((a) => `<ellipse transform="rotate(${a})" cy="-5" rx="3.6" ry="5"/>`).join('')}<circle r="3" fill="#ffdb72"/></g>
-      <g class="halloween"><ellipse rx="10" ry="8" fill="#ff9438"/><path d="M-7 0l3-4 3 4M7 0 4-4 1 0M-5 2Q0 8 5 2" fill="#2a1729"/></g>
-    </g>
   </svg><svg class="landscape garland festive" viewBox="0 0 380 620" preserveAspectRatio="none" aria-hidden="true">${garland()}</svg>`
 }

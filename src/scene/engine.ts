@@ -1,5 +1,5 @@
 import type { SceneFrame } from '../data/derive.ts'
-import { windDriftVector } from '../data/derive.ts'
+import type { Wind } from './wind.ts'
 import { clamp, clamp01, gustNoise, lerp, srgbToLinear, toLinearRgb, type Rgb } from '../core/math.ts'
 import {
   createFbo,
@@ -39,6 +39,8 @@ import { PARTICLE_COLORS, TUNING } from './tuning.ts'
  */
 
 export interface RenderInput {
+  wind: Wind
+  angleOverride?: number | undefined
   frame: SceneFrame
   /** Время анимации в секундах. Не связано с погодным временем. */
   time: number
@@ -171,6 +173,8 @@ export class SceneRenderer {
   private frameCount = 0
   private fps = 0
   private lastFrameMs = 0
+  private rainPhase = 0
+  private snowPhase = 0
   private lastParticles = 0
   private rendererName = 'unknown'
   private lastRenderStart = 0
@@ -422,7 +426,7 @@ export class SceneRenderer {
     const { sceneFbo, dropletFbo, bloomA, bloomB } = this
     if (!sceneFbo || !dropletFbo || !bloomA || !bloomB) return
 
-    const { frame, time, latitude, weatherCode } = input
+    const { frame, time, latitude, weatherCode, wind } = input
     const seed = input.seed % 4096
     const p = frame.params
     const lvl = QUALITY_LEVELS[this.qualityLevel]!
@@ -444,10 +448,8 @@ export class SceneRenderer {
     // могла проверить эффект, не меняя данные.
     const lt = this.lightning.update(time, frame.lightningRate * TUNING.lightningGain)
 
-    // Порывы ветра: быстрый шум поверх сглаженного ветра.
-    const gust = gustNoise(time, seed)
-    const gustExtra = this.reducedMotion ? 0 : gust * p.gustNorm
-    const windNorm = clamp01(p.windNorm + gustExtra * 0.35)
+    const gustExtra = wind.gust / 35
+    const windNorm = clamp01(wind.speed / 25)
 
     // Раскачка камеры. Слабая, но именно она делает шторм «ощутимым».
     const swayAmp = this.reducedMotion ? 0 : TUNING.sway * 0.0035 * (windNorm * 0.6 + gustExtra * 0.8)
@@ -509,30 +511,18 @@ export class SceneRenderer {
     clouds.v3arr(gl, 'uAmbient', ambient)
     clouds.f1(gl, 'uHorizonY', frame.horizonY)
     clouds.f2(gl, 'uSunPos', sun.x, sun.y)
-    clouds.f1(gl, 'uTime', time)
+    clouds.v3arr(gl, 'uCloudX', wind.cloudX)
+    clouds.v3arr(gl, 'uCloudY', wind.cloudY)
     clouds.f1(gl, 'uSeed', seed * 0.013)
     clouds.f1(gl, 'uNight', night)
     clouds.f1(gl, 'uLightning', lt.flash)
     clouds.f1(gl, 'uFog', p.fogNorm)
     clouds.f1(gl, 'uOctaves', lvl.octaves)
-    /*
-     * Направление дрейфа облаков из метеонаправления ветра. До этой правки
-     * ветер влиял только на скорость, и облака всегда ползли вправо — смена
-     * направления не читалась вообще. Вычисление вынесено в
-     * windDriftVector(): знак там перепутать очень легко, и он проверяется
-     * тестами на четырёх сторонах света.
-     */
-    const windDrift = windDriftVector(p.windDirDeg)
-    const cloudDirX = windDrift.x
-    const cloudDirY = windDrift.y
-
     clouds.v3arr(gl, 'uCoverage', frame.cloudCoverage)
-    clouds.v3arr(gl, 'uSpeed', frame.cloudSpeed)
     clouds.v3arr(gl, 'uScale', CLOUD_SCALE)
     clouds.v3arr(gl, 'uBrightness', CLOUD_LIGHT)
     clouds.v3arr(gl, 'uWarp', CLOUD_WARP)
-    clouds.f2(gl, 'uCloudDir', cloudDirX, cloudDirY)
-    clouds.f1(gl, 'uWindShear', windNorm)
+    clouds.f2(gl, 'uShear', wind.x / 25, -wind.depth / 25)
     if (frame.cloudCoverage.some(c => c > .002)) drawFullscreenTri(gl, this.tri)
 
     gl.scissor(0, Math.floor(this.sceneH * HIDDEN_FRACTION), this.sceneW, this.sceneH)
@@ -551,6 +541,7 @@ export class SceneRenderer {
     horizon.f1(gl, 'uCloudTotal', p.cloudTotal)
     horizon.f1(gl, 'uCold', p.coldFactor)
     horizon.f1(gl, 'uLakeIce', input.ice)
+    horizon.f4(gl, 'uLakeWind', wind.x, wind.depth, wind.dx, wind.dz)
     horizon.v3arr(gl, 'uSunTint', sunTint)
     drawFullscreenTri(gl, this.tri)
 
@@ -585,7 +576,8 @@ export class SceneRenderer {
       drops.f1(gl, 'uSeed', seed * 0.017)
       drops.f1(gl, 'uDensity', clamp01(frame.dropletDensity))
       drops.f1(gl, 'uSpeed', clamp(frame.dropletSpeed * TUNING.dropletSpeed, 0.05, 4))
-      drops.f1(gl, 'uWindShear', windNorm)
+      // Ветер отклоняет только стекающие капли, а конденсат остаётся на стекле.
+      drops.f2(gl, 'uWind', clamp(wind.x / 22, -1, 1), clamp(wind.depth / 22, -1, 1))
       drops.f1(gl, 'uCondensation', clamp01(frame.condensationFilm))
       drops.f1(gl, 'uFrost', clamp01(frame.frostAmount))
       drops.f1(gl, 'uFrostSeed', seed * 0.023 + 4.7)
@@ -670,6 +662,7 @@ export class SceneRenderer {
     glass.f1(gl, 'uFog', p.fogNorm)
     const mist = weatherCode === 45 || weatherCode === 48
     const dust = weatherCode === 45 && p.humidity < .35
+    if (dust || mist) glass.f2(gl, 'uFogTravel', wind.dx * .022, -wind.dz * .019)
     glass.f1(gl, 'uMist', dust ? -1 : mist ? 1 : 0)
     glass.f1(gl, 'uNight', night)
     glass.f1(gl, 'uCornerRadius', TUNING.cornerRadius * Math.min(window.devicePixelRatio || 1, DPR_CAP))
@@ -685,22 +678,31 @@ export class SceneRenderer {
     const snowCount = total - rainCount
     const splashCount = Math.round(total * 0.35 * frame.splashRate)
     this.lastParticles = total
+    const rainSpeed = p.snowMix > .05 ? .9 + 1.5 * p.precipNorm : frame.particleSpeed
+    const snowSpeed = (.12 + .18 * p.precipNorm) * .55
+    const particleDt = Math.min(interval / 1000, .12)
+    this.rainPhase = (this.rainPhase + rainSpeed * particleDt) % 64
+    this.snowPhase = (this.snowPhase + snowSpeed * particleDt) % 64
 
     if (total > 0) {
       particles.use(gl)
       particles.f2(gl, 'uResolution', this.backingW, this.backingH)
       particles.f1(gl, 'uTime', time)
-      particles.f1(gl, 'uAngle', frame.particleAngle)
       particles.f1(gl, 'uHorizonY', frame.horizonY)
       particles.f1(gl, 'uSeed', seed * 0.011)
       particles.v3arr(gl, 'uAmbient', ambient)
       particles.f1(gl, 'uSplash', 0)
+      const angle = input.angleOverride
+      particles.f2(gl, 'uManualDir', angle === undefined ? 0 : Math.sin(angle),
+        angle === undefined ? 0 : -Math.cos(angle))
 
       particles.f1(gl, 'uPellets', weatherCode === 77 || weatherCode === 96 || weatherCode === 99 ? 1 : 0)
 
       if (rainCount > 0) {
         particles.f1(gl, 'uSnow', 0)
-        particles.f1(gl, 'uSpeed', p.snowMix > .05 ? .9 + 1.5 * p.precipNorm : frame.particleSpeed)
+        particles.f3(gl, 'uWindTravel', (wind.dx * .070) % 1.08, (wind.dz * .025) % 1, wind.x * .070)
+        particles.f1(gl, 'uSpeed', rainSpeed)
+        particles.f1(gl, 'uFallPhase', this.rainPhase)
         particles.f1(gl, 'uLength', frame.particleLength)
         particles.f1(gl, 'uWidth', TUNING.rainWidth)
         particles.f1(gl, 'uTurbulence', 0)
@@ -713,8 +715,10 @@ export class SceneRenderer {
 
       if (snowCount > 0) {
         particles.f1(gl, 'uSnow', 1)
+        particles.f3(gl, 'uWindTravel', (wind.dx * .085) % 1.08, (wind.dz * .038) % 1, wind.x * .085)
         // Снег падает медленнее, и его «скорость» задаёт другую шкалу длины.
-        particles.f1(gl, 'uSpeed', (.12 + .18 * p.precipNorm) * .55)
+        particles.f1(gl, 'uSpeed', snowSpeed)
+        particles.f1(gl, 'uFallPhase', this.snowPhase)
         particles.f1(gl, 'uLength', TUNING.snowSize)
         particles.f1(gl, 'uWidth', TUNING.snowSize)
         particles.f1(gl, 'uTurbulence', 0.6 + windNorm * 0.9)

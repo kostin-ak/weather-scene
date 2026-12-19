@@ -491,7 +491,7 @@ export function buildSceneFrame(input: BuildFrameInput): SceneFrame {
   const wv = windVector(p.windDirDeg)
   // Угол сноса от вертикали. Ограничен 60°, иначе дождь летит почти
   // горизонтально и перестаёт читаться как дождь.
-  const slant = clamp(wv.x * (0.35 + p.windNorm * 1.1), -1.05, 1.05)
+  const slant = clamp(wv.x * p.windNorm * 1.45, -1.05, 1.05)
   const particleAngle = Math.atan(slant)
 
   const splashRate = clamp01(p.precipNorm * (1 - p.snowMix) * (0.4 + 0.6 * p.windNorm))

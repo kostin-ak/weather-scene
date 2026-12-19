@@ -30,7 +30,7 @@ uniform float uTime;
 uniform float uSeed;
 uniform float uDensity;       // 0..1, доля ячеек с каплей
 uniform float uSpeed;         // интенсивность стекания
-uniform float uWindShear;     // НАКЛОН траектории падения (не снос поля)
+uniform vec2  uWind;          // подписанные боковой и встречный компоненты
 uniform float uCondensation;  // 0..1, плёнка конденсата
 uniform float uFrost;         // 0..1, иней
 uniform float uFrostSeed;
@@ -49,10 +49,9 @@ float evalDropCell(
   float sizeBias
 ) {
   vec2 r1 = hash22(id + seedOff + uSeed);
+  // Пустая ячейка не считает цикл, след и профиль капли.
+  if (r1.x < 1.0 - uDensity) return 0.0;
   vec2 r2 = hash22(id + seedOff + uSeed + 91.7);
-
-  // Капля есть не в каждой ячейке, иначе стекло выглядит как регулярный узор.
-  float exists = step(1.0 - uDensity, r1.x);
 
   // Якорь капли внутри ячейки. Разброс небольшой: крупная капля с большим
   // смещением выходила бы за границу участка и собиралась бы из кусков с
@@ -70,31 +69,19 @@ float evalDropCell(
   // Плавное появление и исчезновение: без этого капли щёлкают на сбросе цикла.
   float lifeFade = smoothstep(0.0, 0.10, cyc) * smoothstep(1.0, 0.86, cyc);
 
-  // Направление падения: вниз, с наклоном от ветра. Именно НАКЛОН, а не снос
-  // всего поля — прежняя модель двигала узор латерально, и это было главной
-  // претензией к внешнему виду.
-  vec2 fallDir = normalize(vec2(uWindShear * 0.35, -1.0));
-
-  // Сползание до 0.75 ячейки. Больше нельзя: капля ушла бы дальше, чем видит
-  // соседний сэмпл, и её срезало бы границей участка.
-  float slide = run * 0.75 * min(fallSpeed, 1.5);
-  vec2 d = local - (anchor + fallDir * slide);
-
   /*
    * Радиус ограничен 0.34 ячейки. Прежняя формула давала до 0.67 при
    * sizeBias 1.45 — такая капля не помещалась в участок, и её дорисовывали
    * соседи с другими хешами; отсюда «неестественные» капли.
    */
-  float radius = min((0.095 + 0.13 * r1.y) * sizeBias, 0.22) * exists;
+  float radius = min((0.095 + 0.13 * r1.y) * sizeBias, 0.22);
 
-  /*
-   * Ранний выход на пустой ячейке — обязательная защита, а не оптимизация:
-   * при radius == 0 три smoothstep ниже получают edge0 == edge1, то есть
-   * деление на ноль, а по GLSL ES 3.00 §8.3 такой результат не определён.
-   * Работает лишь потому, что ANGLE раскрывается в HLSL saturate(), который
-   * сбрасывает NaN в ноль. При uDensity == 0 этот путь проходят ВСЕ ячейки.
-   */
-  if (radius <= 1e-5) return 0.0;
+  // Якорь остаётся на месте. Встречный ветер усиливает стекание, боковой
+  // отклоняет мокрый след в пределах ячейки.
+  float slide = run * min(.75, fallSpeed * .63 * (1. + .18 * uWind.y));
+  float shear = uWind.x * .19;
+  vec2 center = vec2(clamp(anchor.x + shear * slide, radius, 1. - radius), anchor.y - slide);
+  vec2 d = local - center;
 
   // Ядро капли.
   float core = smoothstep(radius, radius * 0.30, length(d));
@@ -104,7 +91,7 @@ float evalDropCell(
    * У стоящей капли следа быть не может; именно вечный хвост у дрейфующей
    * капли и делал картинку неестественной.
    */
-  vec2 back = -fallDir;
+  vec2 back = normalize(vec2(-shear, 1.0));
   float along = dot(d, back);                     // > 0 — позади капли
   float across = dot(d, vec2(-back.y, back.x));
   float tail = smoothstep(radius * 0.55, 0.0, abs(across)) *

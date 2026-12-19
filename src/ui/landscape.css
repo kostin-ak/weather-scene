@@ -17,6 +17,24 @@
 .far-trees {
   fill: #152f40;
 }
+.conifer-sway,
+.foliage-sway {
+  transform-box: view-box;
+  will-change: transform;
+}
+.foliage-sway-left {
+  transform-origin: -5px 303px;
+}
+.foliage-sway-right {
+  transform-origin: 386px 164px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .conifer-sway,
+  .foliage-sway {
+    transform: none !important;
+    will-change: auto;
+  }
+}
 [data-season='summer'] .far-trees {
   fill: #123c40;
 }

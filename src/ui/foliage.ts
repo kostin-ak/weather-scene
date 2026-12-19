@@ -50,12 +50,32 @@ const symbols = `<defs>
   </g>
 </defs>`
 
-const branches = `<g fill="none" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M386 164C373 158 362 152 351 141 337 126 323 113 308 110M-5 303Q4 285 7 268C11 253 11 234 17 217" stroke="url(#ws-foliage-bark)" stroke-width="4.2"/>
-  <path d="M372 156Q348 145 332 151L316 153M354 143Q354 134 361 126T367 112M341 131Q331 115 334 101M328 120Q313 124 302 120M-1 284Q16 273 21 256T37 229M8 264Q3 248 4 234M12 246Q22 241 26 227M18 265q11-1 17-10M5 275q8 3 16-1" stroke="url(#ws-foliage-bark)" stroke-width="2.15"/>
-  <path d="M379 159q-10-9-9-19m-9 10q-5 9-14 12m-13-11q-7-5-12-5m35-16 13-5m-36-14 6-9m-16 15-11-9M3 277l-3-14m15-7 11-7m-4-6 10-2m-24 12 6-23m10 32 12 1" stroke="#967757" stroke-width=".8"/>
-  <path d="M385 161q-18-8-29-19c-16-15-29-27-43-31M-.5 293q8-18 11-36 2-19 6-29" stroke="#d5b186" stroke-width=".75" opacity=".52"/>
-</g>`
+const branchPaths = {
+  right: [
+    'M386 164C373 158 362 152 351 141 337 126 323 113 308 110',
+    'M372 156Q348 145 332 151L316 153M354 143Q354 134 361 126T367 112M341 131Q331 115 334 101M328 120Q313 124 302 120',
+    'M379 159q-10-9-9-19m-9 10q-5 9-14 12m-13-11q-7-5-12-5m35-16 13-5m-36-14 6-9m-16 15-11-9',
+    'M385 161q-18-8-29-19c-16-15-29-27-43-31',
+  ],
+  left: [
+    'M-5 303Q4 285 7 268C11 253 11 234 17 217',
+    'M-1 284Q16 273 21 256T37 229M8 264Q3 248 4 234M12 246Q22 241 26 227M18 265q11-1 17-10M5 275q8 3 16-1',
+    'M3 277l-3-14m15-7 11-7m-4-6 10-2m-24 12 6-23m10 32 12 1',
+    'M-.5 293q8-18 11-36 2-19 6-29',
+  ],
+} as const
+
+function bark(side: keyof typeof branchPaths): string {
+  const [trunk, limbs, twigs, highlight] = branchPaths[side]
+  return `<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="${trunk}" stroke="url(#ws-foliage-bark)" stroke-width="4.2"/>
+    <path d="${limbs}" stroke="url(#ws-foliage-bark)" stroke-width="2.15"/>
+    <path d="${twigs}" stroke="#967757" stroke-width=".8"/>
+    <path d="${highlight}" stroke="#d5b186" stroke-width=".75" opacity=".52"/>
+  </g>`
+}
+
+const branches = { left: bark('left'), right: bark('right') }
 
 const palette = ['#e9b061', '#c97147', '#b8584b', '#f2cb76', '#d78a48', '#ae623e'] as const
 
@@ -138,13 +158,17 @@ export function foliage(bloom: number, autumn: number, litter: number = autumn):
   litter = strength(litter)
   if (bloom === 0 && autumn === 0 && litter === 0) return ''
 
-  const blooms = density(springLeaves, bloom, p=>place('spring-leaf',p))
-    + density(springSprays, bloom, p=>place('spray',p))
-  const crown = density(autumnLeaves,autumn,item=>leaf(item))
-  const carpet = density(litterLeaves,litter,item=>leaf(item,true))
-  return symbols
-    + layer('branches', Math.min(1,Math.max(bloom, autumn)*4), branches)
-    + layer('autumn', Math.min(1,autumn*3), crown)
-    + layer('bloom', Math.min(1,bloom*3), blooms)
-    + layer('litter', Math.min(.9,litter*2), carpet)
+  const canopy = bloom > 0 || autumn > 0 ? (['left', 'right'] as const).map((side) => {
+    const onSide = (x: number): boolean => (x < 190) === (side === 'left')
+    const blooms = density(springLeaves, bloom, (p) => onSide(p[0]) ? place('spring-leaf', p) : '')
+      + density(springSprays, bloom, (p) => onSide(p[0]) ? place('spray', p) : '')
+    const crown = density(autumnLeaves, autumn, (p) => onSide(p[0]) ? leaf(p) : '')
+    return `<g class="foliage-sway foliage-sway-${side}">
+      ${layer('branches', Math.min(1, Math.max(bloom, autumn) * 4), branches[side])}
+      ${layer('autumn', Math.min(1, autumn * 3), crown)}
+      ${layer('bloom', Math.min(1, bloom * 3), blooms)}
+    </g>`
+  }).join('') : ''
+  const carpet = density(litterLeaves, litter, (item) => leaf(item, true))
+  return symbols + canopy + layer('litter', Math.min(.9, litter * 2), carpet)
 }

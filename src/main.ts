@@ -15,6 +15,7 @@ import {
 import { SpringBank } from './data/smoother.ts'
 import { WeatherPoller } from './data/poller.ts'
 import { daylightFactor, solarPosition } from './data/solar.ts'
+import { Wind } from './scene/wind.ts'
 import { dormant } from './scene/nature.ts'
 import { bare } from './scene/snow.ts'
 import { lakeState, type LakeState } from './scene/lake.ts'
@@ -74,6 +75,8 @@ try {
  */
 
 interface App {
+  wind: Wind
+  reduced: MediaQueryList
   adapter: PlatformAdapter
   settings: WidgetSettings
   configuredSettings: WidgetSettings
@@ -207,6 +210,8 @@ async function main(): Promise<void> {
   const host = requireElement('widget')
 
   const state: App = {
+    wind: new Wind(),
+    reduced: window.matchMedia('(prefers-reduced-motion: reduce)'),
     adapter,
     settings,
     configuredSettings,
@@ -249,7 +254,7 @@ async function main(): Promise<void> {
   state.dev = createDevPanel(state, requireElement('dev'), openSettings)
   bindScenarioHotkeys(state)
 
-  const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const mq = state.reduced
   const useFallback = (): void => {
     state.renderer = null
     updateFallbackAt(state, Date.now() / 1000)
@@ -727,6 +732,7 @@ function updateFrame(state: App, timestamp: number): void {
       state.frame ??= neutralFrame(state)
       state.renderer.render({
         frame: state.frame,
+        wind: state.wind,
         time: animTime,
         width: state.width || 380,
         height: state.height || 620,
@@ -744,8 +750,11 @@ function updateFrame(state: App, timestamp: number): void {
   const frame = weatherFrame(state, snapshot, weatherNow, dt)
   const renderer = state.renderer
   if (renderer && !state.settingsPanel?.isOpen) {
-    state.widget.animateLights(timestamp)
+    state.wind.advance(frame.params, animTime, dt, state.devState.seed, state.reduced.matches, frame.cloudSpeed)
+    state.widget.animateScene(timestamp, state.wind)
     renderer.render({
+      wind: state.wind,
+      angleOverride: state.devState.derivedOverrides.particleAngle,
       frame,
       time: animTime,
       width: state.width || 380,

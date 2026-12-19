@@ -1,8 +1,10 @@
 param([string]$OutFile = "$env:TEMP\weather-scene.csv", [int]$Seconds = 10,
   [switch]$CompareDrips,
   [switch]$CompareNature,
+  [switch]$WindSuite,
   [string[]]$Scenes = @('clear-noon-summer','frost-clear-night','heavy-rain-windy','blizzard','fog-valley'))
-if ($CompareNature -and $CompareDrips) { throw 'Choose only one effect' }
+if (($CompareNature -and $CompareDrips) -or ($WindSuite -and ($CompareDrips -or $CompareNature))) { throw 'Choose only one effect' }
+if ($WindSuite) { $Scenes = @('spring-orchard','autumn-leaves','heavy-rain-windy','blizzard') }
 if ($CompareNature) { $Scenes = @('spring-orchard','autumn-leaves','after-rain','migrating-birds') }
 if ($CompareDrips) { $Scenes = @('wet-snow-zero','wet-snow-zero') }
 foreach ($id in $Scenes) {
@@ -46,7 +48,8 @@ try {
   foreach ($scene in $Scenes) {
     Invoke-WidgetScript "window.dispatchEvent(new CustomEvent('weatherpreview',{detail:'$scene'}))"
     Start-Sleep -Milliseconds 2100
-    foreach ($on in @(($i%2),(1-($i%2)))) {
+    $modes = if ($WindSuite) { @(1,1) } else { @(($i%2),(1-($i%2))) }
+    foreach ($on in $modes) {
       $display = if ($on) { 'block' } else { 'none' }
       $selector = if ($CompareDrips) { '.thaw' } else { '.light-map' }
       if ($CompareNature) {
@@ -83,7 +86,7 @@ try {
         $result.Light=1
         $result | Add-Member -NotePropertyName Drips -NotePropertyValue $on
       }
-      $theme = if ($CompareNature) { '(plain|newyear)' } else { 'newyear' }
+      $theme = if ($CompareNature -or $WindSuite) { '(plain|newyear)' } else { 'newyear' }
       if (!($tail -match "$display-map-$theme")) { throw 'Select the New Year theme and enable Rainmeter logging before running this test.' }
       $result | Export-Csv -LiteralPath $OutFile -Append -NoTypeInformation
       Write-Host ($result | ConvertTo-Json -Compress)

@@ -1,3 +1,4 @@
+import type { Wind } from '../scene/wind.ts'
 import type { Nature } from '../scene/nature.ts'
 import { foliage } from './foliage.ts'
 
@@ -30,19 +31,27 @@ export class NatureLayer {
   private start = 0
   private active = false
   private flight = 0
-  private wind = 0
+  private heading = 0
+  private flightClock = 0
+  private lastTravel = 0
+  private lastDepth = 0
+  private offsets = new Float32Array(13)
+  private depths = new Float32Array(13)
+  private fromWest = new Uint8Array(13)
+  private ages = new Float32Array(13).fill(1)
   private hadPixels = false
   constructor(private root: HTMLElement) {
     this.canvas = root.querySelector('.nature-motion')!
     this.scenery = root.querySelector('.nature-still')!
   }
 
-  update(state: Nature, wind: number, direction: number, elevation: number) {
+  update(state: Nature, elevation: number) {
     if (this.previous !== state) {
       this.start = performance.now()
       this.last = -Infinity
       this.previous = state
-      this.wind = -Math.sin((direction * Math.PI) / 180) * Math.min(9, wind)
+      this.heading = 0
+      this.ages.fill(1)
       const key = [state.bloom, state.autumn, state.litter, state.puddles]
         .map((v) => Math.round(v * 100))
         .join(':')
@@ -66,7 +75,7 @@ export class NatureLayer {
     this.canvas.classList.toggle('moving', this.active)
   }
 
-  draw(timestamp: number) {
+  draw(timestamp: number, wind: Wind) {
     if (!this.active || this.root.dataset.theme === 'moon') return
     if (this.canvas.hidden) {
       this.start = timestamp
@@ -75,11 +84,24 @@ export class NatureLayer {
     const still = this.reduced.matches
     if (!still && this.last !== Infinity && timestamp - this.last < 48) return
     if (still && this.last === Infinity) return
+    const dt = Math.max(0, Math.min(0.15, (timestamp - this.last) / 1000))
     this.last = still ? Infinity : timestamp
     const state = this.previous!
     const seconds = still ? 0 : Math.max(0, (timestamp - this.start) / 1000)
-    const forward = this.wind >= 0 ? 1 : -1
-    const flightTime = (seconds + (forward > 0 ? 8.8 : 5.4)) % 36
+    // Не разворачиваем стаю посреди пролёта. Встречный ветер замедляет её.
+    if (!this.heading || still) {
+      this.heading = wind.x >= 0 ? 1 : -1
+      this.flightClock = this.heading > 0 ? 8.8 : 5.4
+    } else {
+      if (this.flightClock > 20) this.heading = wind.x >= 0 ? 1 : -1
+      this.flightClock = (this.flightClock + dt * (1 + 0.3 * Math.tanh((this.heading * wind.x) / 8))) % 36
+    }
+    const forward = this.heading
+    const flightTime = this.flightClock
+    const dx = wind.dx - this.lastTravel
+    const dz = wind.dz - this.lastDepth
+    this.lastTravel = wind.dx
+    this.lastDepth = wind.dz
     const leaves = state.leafFall > 0
     const count = leaves
       ? Math.ceil(13 * state.leafFall)
@@ -122,13 +144,28 @@ export class NatureLayer {
     for (let i = 0; i < count; i++) {
       const p = (seconds * (0.117 + 0.008 * (i % 4)) + 0.618 * i) % 1
       const angle = seconds * (1.8 + (i % 3) * 0.2) + i * 4.7
-      const fromLeft = i % 3 === 1
+      // Каждому листу нужен путь с момента отрыва от ветки.
+      if (p <= this.ages[i]! || still) {
+        // При боковом ветре чаще отрываются листья у наветренного края.
+        this.fromWest[i] = Number(wind.x > 2 ? i % 3 !== 2 : wind.x < -2 ? i % 4 === 1 : i % 3 === 1)
+        this.offsets[i] = wind.x * 18 * p
+        this.depths[i] = wind.depth * 2 * p
+      } else {
+        this.offsets[i] = this.offsets[i]! + dx * 2.4
+        this.depths[i] = this.depths[i]! + dz * 0.26
+      }
+      const fromLeft = this.fromWest[i] === 1
+      this.ages[i] = p
       const x =
         (fromLeft ? 17 : 350) +
-        (fromLeft ? 1 : -1) * (((i * 29) % 55) + p * 68) +
-        Math.sin(angle) * 13 +
-        this.wind * 9 * p
-      const y = (fromLeft ? 136 : 56) + (fromLeft ? 90 : 173) * p + 4 * Math.sin(2 * angle)
+        (fromLeft ? 1 : -1) * (((i * 29) % 55) + p * 24) +
+        Math.sin(angle) * 10 +
+        this.offsets[i]!
+      const y =
+        (fromLeft ? 136 : 56) +
+        (fromLeft ? 90 : 173) * p +
+        4 * Math.sin(2 * angle) +
+        this.depths[i]! * (1 - p)
       ctx.save()
       ctx.translate(x, y)
       ctx.rotate(Math.cos(angle) * 1.5 + angle * 0.45)

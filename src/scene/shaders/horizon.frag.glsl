@@ -5,6 +5,8 @@ uniform vec2 uResolution, uSunPos;
 uniform vec3 uHaze, uAmbient, uSunTint;
 uniform float uHorizonY, uFog, uNight, uSeed, uLightning;
 uniform float uTime, uCloudTotal, uCold, uLakeIce;
+// Скорость и накопленный путь ветра вдоль берега и к зрителю.
+uniform vec4 uLakeWind;
 
 float peak(float x, float center, float height, float slope) {
   return height - abs(x - center) * slope;
@@ -55,9 +57,14 @@ void main() {
     }
   }
   if (water) {
-    wave = vnoise(vec2(x * 33. + uTime * .36, y * 302. + uTime * .48)) - .5;
+    float windStrength = smoothstep(0., 15., length(uLakeWind.xy));
+    vec2 ripples = vec2(x * 33., -y * 302.);
+    ripples.x += (ripples.y - 36.) * .14 * clamp(uLakeWind.x / 12., -1., 1.);
+    ripples -= uLakeWind.zw * vec2(.13,.18);
+    ripples += (1.-windStrength) * .13 * vec2(sin(uTime*.6), cos(uTime*.48));
+    wave = (vnoise(ripples) - .5) * mix(.38, 1.22, windStrength) * (1.-freeze);
     y = -y * .84 + wave * .038;
-    x += wave * .026;
+    x += wave * (.020 + .010 * windStrength);
   }
   float h = ridge(x);
   float alpha = water ? 1. : 1. - smoothstep(h-aa,h+aa,y);

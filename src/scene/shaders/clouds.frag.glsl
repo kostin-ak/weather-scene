@@ -13,18 +13,17 @@ uniform float uHorizonY;
 uniform vec2  uSunPos;
 
 uniform vec3 uCoverage;    // плотность слоя 0..1
-uniform vec3 uSpeed;       // скорость дрейфа
+uniform vec3 uCloudX;
+uniform vec3 uCloudY;
 uniform vec3 uScale;       // масштаб шума: крупнее = ближе
 uniform vec3 uBrightness;
 uniform float uOctaves;
 uniform vec3 uWarp;        // сила domain warping
-uniform float uTime;
 uniform float uSeed;
 uniform float uNight;       // 0 день, 1 ночь
 uniform float uLightning;   // 0..1 мгновенная вспышка
 uniform float uFog;
-uniform vec2  uCloudDir;     // единичное направление дрейфа в uv-пространстве
-uniform float uWindShear;    // растяжение вдоль дрейфа, усиливает «рваность»
+uniform vec2 uShear;
 
 vec4 layer(int i) {
   if (uCoverage[i] <= 0.002) {
@@ -43,23 +42,9 @@ vec4 layer(int i) {
   vec2 p = vec2(vUv.x * aspect, (vUv.y - uHorizonY)) * uScale[i];
   p.y *= 2.3 + .58 * persp;
 
-  /*
-   * Дрейф ВДОЛЬ НАПРАВЛЕНИЯ ВЕТРА.
-   *
-   * Раньше облака всегда ползли вправо: p.x += uTime * uSpeed[i], а ветер влиял
-   * только на амплитуду. Из-за этого смена направления ветра не читалась
-   * вообще — отсюда замечание «кручение ветра как будто не заметно». Теперь
-   * направление приходит из windVector(windDirDeg).
-   *
-   * Приводим направление в пространство p, где x уже умножен на aspect:
-   * без этого при смене ветра с западного на северный видимая траектория
-   * изгибалась бы, потому что единичный вектор в uv не единичен в p.
-   */
-  vec2 driftDir = normalize(vec2(uCloudDir.x * aspect, uCloudDir.y));
-  p += driftDir * uTime * uSpeed[i];
-  // Сдвиг, растущий с высотой: у горизонта он сильнее, и это даёт наклон
-  // облачных полос, характерный для сильного ветра.
-  p += driftDir * (uWindShear * (1. - float(i)*.3)) * h * 0.6;
+  // Смещаем выборку против ветра, чтобы облака шли по ветру.
+  vec2 offset = vec2(uCloudX[i], uCloudY[i]) + uShear * (1. - float(i)*.3) * h * .6;
+  p -= offset * vec2(aspect, 1.);
 
   float n = fbmWarp(p + uSeed, int(uOctaves), uWarp[i], 0.42);
 

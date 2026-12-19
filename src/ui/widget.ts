@@ -6,6 +6,8 @@ import { fmtClock, pressureUnitLabel, uvLabel, windUnitLabel } from '../data/uni
 import { Forecast } from './forecast.ts'
 import { Gallery } from './gallery.ts'
 import { LakeDetail } from './lake-detail.ts'
+import { TreeSway } from './sway.ts'
+import type { Wind } from '../scene/wind.ts'
 import { NatureLayer } from './nature.ts'
 import { Lighting } from './lighting.ts'
 import { landscape } from './landscape.ts'
@@ -42,6 +44,7 @@ const dateFmt = new Intl.DateTimeFormat('ru-RU', {
 export class Widget {
   private root = document.createElement('div')
   private lighting: Lighting
+  private sway: TreeSway
   private nature: NatureLayer
   private lakeDetail: LakeDetail
   private dropFrames = [-1, -1, -1]
@@ -84,6 +87,7 @@ export class Widget {
       <div class="w-status" role="status"><strong></strong><button>Повторить</button></div>`
     container.append(this.root)
     this.thaw = this.root.querySelector<HTMLCanvasElement>('.thaw')!
+    this.sway = new TreeSway(this.root)
     this.nature = new NatureLayer(this.root)
     this.lakeDetail = new LakeDetail(this.root)
     this.lighting = new Lighting(this.root)
@@ -114,9 +118,11 @@ export class Widget {
     if (node.textContent !== value) node.textContent = value
   }
 
-  animateLights(timestamp: number): void {
+  animateScene(timestamp: number, wind: Wind): void {
     this.lighting.pulse(timestamp)
-    this.nature.draw(timestamp)
+    this.nature.draw(timestamp, wind)
+    const moving = !this.reduced.matches && this.root.dataset.theme !== 'moon'
+    this.sway.draw(moving ? wind.x : 0, moving ? wind.depth : 0, timestamp / 1000)
     const rate = this.snowCover?.drip
     if (!rate || this.thaw.hidden || this.reduced.matches || this.root.dataset.theme === 'moon') return
     // Капля набухает на карнизе, срывается и ускоряется. Время полёта
@@ -139,9 +145,10 @@ export class Widget {
     for (let i = 0; i < 3; i++) {
       const step = this.dropFrames[i]!
       if (step <= 0) continue
-      const x = i === 0 ? 47 : i === 1 ? 3 : 32
+      const origin = i === 0 ? 47 : i === 1 ? 3 : 32
       const fall = Math.max(0, (step - 5) / 10)
       const size = Math.min(1, step / 5)
+      const x = origin + Math.tanh(wind.x / 12) * 3 * fall * fall
       const y = 1.5 + fall * fall * 17
       ctx.fillStyle = '#96d8ff'
       ctx.beginPath()
@@ -168,7 +175,8 @@ export class Widget {
     const local = new Date((now + s.tzOffsetSec) * 1000)
     const date = local.toISOString().slice(0, 10)
     const { snow, nature } = lake
-    this.nature.update(nature, s.windMs, s.windDirDeg, frame.params.solarElevation)
+    this.nature.update(nature, frame.params.solarElevation)
+    this.sway.refresh()
     this.gallery.update(local, {
       date: local,
       snapshot: s,

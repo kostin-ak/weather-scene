@@ -38,6 +38,7 @@ uniform float uGrain;
 uniform vec3  uFogColor;
 uniform float uFog;
 uniform float uMist;
+uniform vec2 uFogTravel;
 uniform float uNight;
 uniform float uCornerRadius;
 uniform vec2  uSway;           // микро-раскачка камеры от порывов ветра
@@ -190,7 +191,7 @@ void main() {
     float mist = 0.;
     if (abs(uMist) > .5) {
       vec2 q = vUv * vec2(3.5, 18.);
-      float bank = fbm(q + vec2(uTime*.048, 0.), 3);
+      float bank = fbm(q - uFogTravel, 3);
       mist = (.39 + .69 * bank) * (1. - smoothstep(.54,.94,vUv.y));
     }
     vec3 fogColor = mix(uFogColor * vec3(.62,.78,.96), vec3(.15,.23,.34), .23);

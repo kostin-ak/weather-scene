@@ -114,7 +114,7 @@ try {
     const probe = await page.evaluate(() => window.__wsProbe())
     assert.match(probe, /probe ok/)
     assert.doesNotMatch(probe, /NaN|ALLOCERR/)
-    if (id === 'spring-orchard') await visible('.ws-foliage-bloom')
+    if (id === 'spring-orchard') await visible('.foliage-sway-right .ws-foliage-bloom')
     if (id === 'autumn-leaves') await visible('.ws-foliage-litter')
     if (id === 'after-rain') await visible('.pools')
     if (['migrating-birds', 'autumn-leaves', 'spring-orchard'].includes(id)) {
@@ -128,17 +128,27 @@ try {
     }
     if (id === 'autumn-leaves') {
       const art = () => page.locator('.nature-motion').evaluate((c) => c.toDataURL())
+      const sway = () =>
+        page
+          .locator('.near-trees .conifer-sway')
+          .first()
+          .evaluate((el) => getComputedStyle(el).transform)
+      await page.waitForFunction(
+        () => getComputedStyle(document.querySelector('.near-trees .conifer-sway')).transform !== 'none',
+      )
       const before = await art()
       await page.waitForTimeout(250)
       assert.notEqual(await art(), before)
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.waitForTimeout(300)
+      assert.equal(await sway(), 'none')
       const paused = await art()
       await page.waitForTimeout(280)
       assert.equal((await art()) === paused, true)
       await page.emulateMedia({ reducedMotion: 'no-preference' })
       await page.waitForTimeout(280)
       assert.notEqual((await art()) === paused, true)
+      assert.notEqual(await sway(), 'none')
     }
     if (id.startsWith('wmo-'))
       assert.ok(probe.includes('code=' + Number(id.slice(4)) + ' '), id + ' ' + probe)
@@ -233,6 +243,19 @@ try {
   await snap('lake')
   await page.keyboard.press('Escape')
   await page.locator('.lake-detail').waitFor({ state: 'hidden' })
+  for (const dir of [90, 270]) {
+    await page.goto(url + `?source=mock&scenario=heavy-rain-windy&p_windNorm=0.8&p_windDirDeg=${dir}`)
+    await ready()
+    await page.waitForFunction(
+      (sign) => {
+        const tree = document.querySelector('.near-trees .conifer-sway')
+        return tree && new DOMMatrix(getComputedStyle(tree).transform).c * sign > 0.01
+      },
+      dir === 90 ? 1 : -1,
+    )
+    await page.waitForTimeout(450)
+    await snap('wind-' + dir)
+  }
   await page.addInitScript(() => {
     const getContext = HTMLCanvasElement.prototype.getContext
     HTMLCanvasElement.prototype.getContext = function (type, ...args) {
