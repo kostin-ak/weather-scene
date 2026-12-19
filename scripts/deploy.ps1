@@ -66,7 +66,7 @@ node scripts/ensure-bom.mjs | Out-Null
 # -File обязателен: без него -Recurse -Include возвращает и каталоги,
 # а ReadAllBytes на каталоге падает с Access denied.
 Get-ChildItem -LiteralPath $dest -Recurse -File |
-    Where-Object { $_.Extension -eq '.ini' -or $_.Extension -eq '.inc' } |
+    Where-Object { $_.Name -ne 'settings.inc' -and $_.Extension -in '.ini', '.inc' } |
     ForEach-Object {
         $bytes = [System.IO.File]::ReadAllBytes($_.FullName)
         $hasBom = $bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF

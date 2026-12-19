@@ -25,14 +25,6 @@ if (!(Test-Path -LiteralPath $dest) -or ![Collections.StructuralComparisons]::St
 # Keep the switch in the ignored, per-installation settings.
 $settings = Join-Path $root 'skin\@Resources\config\settings.inc'
 if (!(Test-Path -LiteralPath $settings)) { Copy-Item -LiteralPath "$settings.example" -Destination $settings }
-$content = [IO.File]::ReadAllText($settings)
-$section = [regex]'(?im)^\[Variables\][ \t]*\r?$'
-if (!$section.IsMatch($content)) { throw 'Missing [Variables] in settings.inc' }
-$key = [regex]'(?im)^VisibilityMeasure[ \t]*=.*$'
-if ($key.IsMatch($content)) {
-  $content = $key.Replace($content, 'VisibilityMeasure=Plugin')
-} else {
-  $content = $section.Replace($content, "[Variables]`r`nVisibilityMeasure=Plugin", 1)
-}
-[IO.File]::WriteAllText($settings,$content,[Text.UTF8Encoding]::new($true))
+. "$PSScriptRoot/visibility-settings.ps1"
+Enable-WeatherVisibility -Path $settings
 Write-Host 'Enabled WeatherVisibility for skin/. Refresh WeatherScene to load it.'

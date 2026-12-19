@@ -19,6 +19,8 @@ const BOM = Buffer.from([0xef, 0xbb, 0xbf])
 
 async function* walk(dir) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
+    // Local Rainmeter settings can be ANSI or UTF-16, even in a UTF-8 project.
+    if (entry.name.toLowerCase() === 'settings.inc') continue
     if (entry.isDirectory()) {
       if (SKIP_DIRS.has(entry.name)) continue
       yield* walk(join(dir, entry.name))
