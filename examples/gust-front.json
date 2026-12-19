@@ -1,0 +1,27 @@
+{
+  "type": "rule",
+  "id": "gust-front",
+  "label": "Шквал над водой",
+  "when": {
+    "all": [
+      {
+        "any": [
+          { "field": "windMs", "op": "gte", "value": 10 },
+          { "field": "gustMs", "op": "gt", "value": 18 }
+        ]
+      },
+      {
+        "not": { "field": "code", "op": "in", "value": [95, 96, 99] }
+      },
+      { "field": "stale", "op": "ne", "value": true }
+    ]
+  },
+  "sky": "#373959",
+  "accent": "#badffc",
+  "variants": [
+    {
+      "when": { "field": "windDirDeg", "op": "between", "value": [225, 315] },
+      "accent": "#ffca87"
+    }
+  ]
+}

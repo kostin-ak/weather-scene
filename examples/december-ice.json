@@ -1,0 +1,25 @@
+{
+  "type": "month",
+  "id": "december-ice",
+  "label": "Декабрь на льду",
+  "month": 12,
+  "trees": "#1b3650",
+  "accent": "#c0edff",
+  "variants": [
+    {
+      "when": {
+        "all": [
+          { "field": "ice", "op": "gte", "value": 0.8 },
+          {
+            "any": [
+              { "field": "roofSnowCm", "op": "gte", "value": 1 },
+              { "field": "branchSnowCm", "op": "gt", "value": 0.2 }
+            ]
+          }
+        ]
+      },
+      "sky": "#6985c0",
+      "accent": "#fff2ca"
+    }
+  ]
+}

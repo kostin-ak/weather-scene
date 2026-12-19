@@ -1,0 +1,19 @@
+{
+  "type": "rule",
+  "id": "copper-grove",
+  "label": "Медный лес",
+  "when": {
+    "any": [
+      { "field": "leafFall", "op": "gt", "value": 0.05 },
+      { "field": "litter", "op": "gt", "value": 0.1 }
+    ]
+  },
+  "trees": "#633d38",
+  "accent": "#ffd687",
+  "variants": [
+    {
+      "when": { "field": "autumn", "op": "gt", "value": 0.5 },
+      "sky": "#c46a4e"
+    }
+  ]
+}

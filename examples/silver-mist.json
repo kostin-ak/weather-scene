@@ -1,0 +1,21 @@
+{
+  "type": "weather",
+  "id": "silver-mist",
+  "label": "Серебряный туман",
+  "base": "wmo-48",
+  "current": {
+    "tempC": -7,
+    "feelsLikeC": -10,
+    "humidity": 0.99,
+    "visibilityM": 170,
+    "windMs": 1.5,
+    "windDirDeg": 80,
+    "gustMs": 3
+  },
+  "solarHour": 7.5,
+  "overrides": {
+    "solarElevation": -3,
+    "solarAzimuth": 103,
+    "fogNorm": 0.93
+  }
+}

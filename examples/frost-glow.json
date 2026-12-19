@@ -1,0 +1,28 @@
+{
+  "type": "rule",
+  "id": "frost-glow",
+  "label": "Перламутровый иней",
+  "priority": 26,
+  "when": {
+    "all": [
+      { "field": "code", "op": "in", "value": [45, 48] },
+      { "field": "tempC", "op": "lte", "value": 0 },
+      { "field": "visibilityM", "op": "lt", "value": 500 }
+    ]
+  },
+  "sky": "#546996",
+  "trees": "#253959",
+  "accent": "#b4eaff",
+  "variants": [
+    {
+      "when": { "field": "phase", "op": "eq", "value": "twilight" },
+      "sky": "#ac7199",
+      "accent": "#ffe1bc"
+    },
+    {
+      "when": { "field": "phase", "op": "eq", "value": "night" },
+      "sky": "#182852",
+      "accent": "#bad3ff"
+    }
+  ]
+}

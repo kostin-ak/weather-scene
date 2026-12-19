@@ -1,0 +1,19 @@
+{
+  "type": "weather",
+  "id": "crosswind",
+  "label": "Боковой ветер",
+  "base": "wmo-63",
+  "current": {
+    "tempC": 12,
+    "feelsLikeC": 9,
+    "windMs": 12,
+    "windDirDeg": 270,
+    "gustMs": 21,
+    "precipMmH": 6,
+    "rainMmH": 6,
+    "visibilityM": 3500
+  },
+  "overrides": {
+    "windDirDeg": 270
+  }
+}

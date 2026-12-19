@@ -1,0 +1,18 @@
+{
+  "type": "rule",
+  "id": "weekend-flight",
+  "label": "Перелёт на выходных",
+  "priority": 15,
+  "when": {
+    "all": [
+      { "field": "birds", "op": "gt", "value": 0 },
+      { "field": "weekday", "op": "in", "value": [6, 7] },
+      { "field": "solarElevation", "op": "between", "value": [-6, 15] },
+      {
+        "not": { "field": "date", "op": "in", "value": ["01-01", "12-31"] }
+      }
+    ]
+  },
+  "sky": "#bf7466",
+  "accent": "#ffd7ae"
+}

@@ -1,0 +1,28 @@
+{
+  "type": "day",
+  "id": "midnight-blue",
+  "label": "Синяя полночь",
+  "from": 22,
+  "to": 5,
+  "sky": "#272052",
+  "trees": "#0f1c38",
+  "accent": "#ccc1ff",
+  "variants": [
+    {
+      "when": {
+        "all": [
+          {
+            "time": {
+              "from": "23:30",
+              "to": "01:30"
+            }
+          },
+          { "field": "moonPhase", "op": "ne", "value": null },
+          { "field": "moonPhase", "op": "between", "value": [0.43, 0.57] }
+        ]
+      },
+      "sky": "#49669c",
+      "accent": "#eaf7ff"
+    }
+  ]
+}
