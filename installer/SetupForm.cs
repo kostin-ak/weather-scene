@@ -18,6 +18,14 @@ public sealed class SetupForm : Form
     readonly Button cancel;
     readonly float scale;
     Stage stage;
+    bool fromWidget;
+    public bool Completed { get { return stage == Stage.Done; } }
+
+    public void StartUpdate()
+    {
+        fromWidget = true;
+        Shown += StartOrClose;
+    }
     string message = "";
     int percent;
 
@@ -107,6 +115,7 @@ public sealed class SetupForm : Form
                     Invalidate();
                 })));
             stage = Stage.Done;
+            if (fromWidget) { Close(); return; }
         }
         catch (Exception ex)
         {

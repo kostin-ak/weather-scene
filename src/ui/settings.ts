@@ -1,6 +1,7 @@
 import type { PlatformAdapter, WidgetSettings } from '../platform/adapter.ts'
 import { allScenarios } from '../data/providers/mock.ts'
 import { escapeHtml } from './icons.ts'
+import { createUpdatesSection } from './updates.ts'
 import './settings.css'
 
 export interface GeocodeResult {
@@ -22,6 +23,7 @@ export class SettingsPanel {
   private inertLayers: HTMLElement[] = []
   private locationRequest: AbortController | null = null
   private saving = false
+  private readonly updatesSection = createUpdatesSection()
 
   constructor(
     container: HTMLElement,
@@ -217,6 +219,9 @@ export class SettingsPanel {
       </form>
     `
 
+    const body = this.root.querySelector('.sp-body')!
+    if (this.updatesSection.classList.contains('has-update')) body.prepend(this.updatesSection)
+    else body.append(this.updatesSection)
     const form = this.root.querySelector('form')!
     const source = this.field<HTMLSelectElement>('dataSource')
     const owm = this.root.querySelector<HTMLElement>('[data-el="owm"]')!

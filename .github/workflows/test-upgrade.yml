@@ -1,0 +1,26 @@
+name: Test published update
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  update:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build a local older version for the upgrade test
+        run: |
+          npm version 0.2.9 --no-git-tag-version
+          (Get-Content skin/WeatherScene.ini -Raw) -replace '(?m)^Version=\d+\.\d+\.\d+', 'Version=0.2.9' |
+            Set-Content skin/WeatherScene.ini -Encoding utf8BOM -NoNewline
+          npm run package
+      - name: Click update in Rainmeter and verify the published build
+        shell: powershell
+        run: ./scripts/check-installed.ps1 -PublishedUpdate

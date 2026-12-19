@@ -38,6 +38,8 @@ public static class SmokeTest
 
             apply();
             string config = ReadUnicode(ini);
+            Require(config.Contains("UpdateHelper=1") && File.Exists(Path.Combine(resources, "WeatherUpdate.exe")),
+                "Update helper missing or disabled");
             Require(config.Contains("[Rainmeter]") && config.Split('\n').Any(line =>
                 line.Trim() == "VisibilityMeasure=Plugin"), "Visibility plugin disabled");
             Require(ReadUnicode(settings).Contains("[Variables]"), "Invalid settings template");

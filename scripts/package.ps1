@@ -39,9 +39,8 @@ Copy-Item skin/@Resources/dist/index.html "$res\dist"
 Copy-Item skin/@Resources/dist/assets/*.js,skin/@Resources/dist/assets/*.css "$res\dist\assets"
 $ini = Get-Content skin/WeatherScene.ini -Raw -Encoding UTF8
 if (!$ini.Contains("Version=$version") -or !$ini.Contains('VisibilityMeasure=Calc')) { throw 'Check skin version and visibility defaults' }
-$ini.Replace('VisibilityMeasure=Calc','VisibilityMeasure=Plugin') | Set-Content "$stage\Skin\WeatherScene.ini" -Encoding Unicode -NoNewline
+$ini.Replace('VisibilityMeasure=Calc','VisibilityMeasure=Plugin').Replace('UpdateHelper=0','UpdateHelper=1') | Set-Content "$stage\Skin\WeatherScene.ini" -Encoding Unicode -NoNewline
 Get-Content skin/@Resources/config/settings.inc.example -Encoding UTF8 -Raw | Set-Content "$res\config\settings.inc" -Encoding Unicode -NoNewline
-[IO.Compression.ZipFile]::CreateFromDirectory($stage, "$work\payload.zip")
 @"
 using System.Reflection;
 [assembly: AssemblyVersion("$version.0")]
@@ -49,6 +48,11 @@ using System.Reflection;
 [assembly: AssemblyTitle("Weather Scene Setup")]
 [assembly: AssemblyCompany("kostin-ak")]
 "@ | Set-Content "$work\version.cs" -Encoding ASCII
+$helper = "$res\WeatherUpdate.exe"
+& "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /reference:System.Web.Extensions.dll "/out:$helper" "$work\version.cs" updater\Update.cs
+if ($LASTEXITCODE) { throw 'Update helper build failed' }
+if ((Start-Process -FilePath $helper -ArgumentList '--self-test' -WindowStyle Hidden -Wait -PassThru).ExitCode) { throw 'Update helper tests failed' }
+[IO.Compression.ZipFile]::CreateFromDirectory($stage, "$work\payload.zip")
 $exe = Join-Path $PWD 'build\WeatherScene-Setup.exe'
 & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll "/resource:$work\payload.zip,payload.zip" /resource:docs\previews\night.png,preview.png "/out:$exe" "$work\version.cs" installer\*.cs
 if ($LASTEXITCODE) { throw 'Installer build failed' }

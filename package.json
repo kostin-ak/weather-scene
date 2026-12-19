@@ -2,7 +2,7 @@
   "name": "weather-scene",
   "private": true,
   "license": "MIT",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "description": "Процедурный погодный виджет для рабочего стола: Rainmeter + WebView2 + WebGL2",
   "scripts": {

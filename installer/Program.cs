@@ -94,7 +94,15 @@ static class Program
                 bool update;
                 Locate(Prerequisites.FindRainmeter(), out update);
                 string version = Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
-                Application.Run(new SetupForm(update, version, Install));
+                bool fromWidget = args.Length == 1 && args[0] == "--update";
+                if (fromWidget && !update)
+                    throw new IOException("Установленный виджет не найден. Запустите установщик вручную.");
+                using (var form = new SetupForm(update, version, Install))
+                {
+                    if (fromWidget) form.StartUpdate();
+                    Application.Run(form);
+                    if (fromWidget && !form.Completed) return 1;
+                }
             }
             return 0;
         }

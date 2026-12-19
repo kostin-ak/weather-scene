@@ -38,6 +38,7 @@ import {
   type DevState,
 } from './ui/devpanel.ts'
 import { SettingsPanel } from './ui/settings.ts'
+import { updates } from './updates.ts'
 import { Widget } from './ui/widget.ts'
 
 /**
@@ -255,6 +256,7 @@ async function main(): Promise<void> {
   state.provider = createProvider(state)
   state.poller = createPoller(state)
   state.dev = createDevPanel(state, requireElement('dev'), openSettings)
+  void updates.start()
   bindScenarioHotkeys(state)
 
   const mq = state.reduced

@@ -617,3 +617,16 @@ body[data-shell='browser'] #widget {
   bottom: 50%;
   background: linear-gradient(#ffd68c, #cf8145);
 }
+
+.w-settings.has-update { position: relative; }
+.w-settings.has-update::after {
+  content: '';
+  position: absolute;
+  right: -2px;
+  top: -2px;
+  width: 8px;
+  height: 8px;
+  background: #95f7cf;
+  border: 2px solid #152945;
+  border-radius: 50%;
+}
