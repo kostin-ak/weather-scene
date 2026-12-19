@@ -13,6 +13,7 @@
 import common from './shaders/common.glsl?raw'
 import quadVertRaw from './shaders/quad.vert.glsl?raw'
 import skyFrag from './shaders/sky.frag.glsl?raw'
+import cells from './shaders/cells.glsl?raw'
 import latticeFrag from './shaders/lattice.frag.glsl?raw'
 import cloudsFrag from './shaders/clouds.frag.glsl?raw'
 import horizonFrag from './shaders/horizon.frag.glsl?raw'
@@ -44,7 +45,7 @@ export const QUAD_VERT = quadVertRaw
 
 export const SKY_FRAG = frag(skyFrag)
 export const LATTICE_FRAG = frag(latticeFrag)
-export const CLOUDS_FRAG = frag(cloudsFrag)
+export const CLOUDS_FRAG = frag(cells + cloudsFrag)
 export const HORIZON_FRAG = frag(horizonFrag)
 export const PARTICLES_VERT = vert(particlesVert)
 export const PARTICLES_FRAG = frag(particlesFrag)
@@ -52,4 +53,5 @@ export const BOLT_FRAG = frag(boltFrag)
 export const DROPLETS_FRAG = frag(dropletsFrag)
 export const BRIGHT_FRAG = frag(brightFrag)
 export const BLUR_FRAG = frag(blurFrag)
-export const GLASS_FRAG = frag(glassFrag)
+export const LIGHT_FRAG = frag('#define BAKE_LIGHT\n' + glassFrag)
+export const GLASS_FRAG = frag(cells + glassFrag)

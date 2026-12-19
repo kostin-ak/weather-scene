@@ -123,10 +123,15 @@ const QUALITY_LEVELS: readonly QualityLevel[] = [
 
 // Область за непрозрачной панелью исключаем из всех проходов и замеров.
 const HIDDEN_FRACTION = 0.38
+// .w-veil непрозрачна с 54% высоты. Оставляем 1% запаса в финальном
+// кадре. У промежуточных текстур больше запас для рефракции и bloom.
+const OUTPUT_BOTTOM = 0.45
 const MAX_PARTICLES = 2400
 const DPR_CAP = 1.5
 
 /** Параметры трёх облачных слоёв. */
+const RAIN_COLOR = srgbArray(PARTICLE_COLORS.rain)
+const SNOW_COLOR = srgbArray(PARTICLE_COLORS.snow)
 const CLOUD_SCALE = [3.2, 5.6, 9.2]
 const CLOUD_LIGHT = [.92, 1.02, 1.14]
 const CLOUD_WARP = [1.85, 1.5, 1.05]
@@ -145,6 +150,7 @@ export class SceneRenderer {
     droplets: Program
     bright: Program
     blur: Program
+    light: Program
     glass: Program
   }
 
@@ -170,6 +176,9 @@ export class SceneRenderer {
   private bloomH = 0
 
   private floatOk = false
+  private lightField: Fbo | null = null
+  private lightFailed = false
+  private lightKey?: { glass: object; x: number; y: number; refraction: number }
   private staticGlass: { texture: WebGLTexture; frost: number; film: number; seed: number } | null = null
   private qualityLevel = 0
   private reducedMotion = false
@@ -235,6 +244,7 @@ export class SceneRenderer {
       droplets: new Program(gl, S.QUAD_VERT, S.DROPLETS_FRAG, 'droplets'),
       bright: new Program(gl, S.QUAD_VERT, S.BRIGHT_FRAG, 'bright'),
       blur: new Program(gl, S.QUAD_VERT, S.BLUR_FRAG, 'blur'),
+      light: new Program(gl, S.QUAD_VERT, S.LIGHT_FRAG, 'light'),
       glass: new Program(gl, S.QUAD_VERT, S.GLASS_FRAG, 'glass'),
     }
 
@@ -384,6 +394,10 @@ export class SceneRenderer {
     this.allocError = null
 
     this.backdrop.reset(gl)
+    deleteFbo(gl, this.lightField)
+    this.lightField = null
+    this.lightFailed = false
+    this.lightKey = undefined
     deleteFbo(gl, this.sceneFbo)
     deleteFbo(gl, this.dropletFbo)
     deleteFbo(gl, this.bloomA)
@@ -463,7 +477,7 @@ export class SceneRenderer {
     const swayX = Math.sin(time * 1.7) * swayAmp + gustNoise(time * 1.3, seed + 5) * swayAmp
     const swayY = Math.cos(time * 2.3) * swayAmp * 0.55
 
-    // При полном ледоставе и неподвижном небе запекаем два слоя в один атлас.
+    // Неподвижное небо и суша помещаются в одном атласе. При ледоставе туда попадает и лёд.
     const bottom = Math.floor(this.sceneH * HIDDEN_FRACTION)
     const cacheLayer = this.backdrop.prepare(gl, sceneFbo, bottom, frame, latitude, seed,
       TUNING.lightPollution, input.ice, lt.flash)
@@ -471,9 +485,10 @@ export class SceneRenderer {
     gl.disable(gl.BLEND)
     gl.disable(gl.DEPTH_TEST)
     gl.disable(gl.CULL_FACE)
+    const mist = weatherCode === 45 || weatherCode === 48
     const hasClouds = frame.cloudCoverage.some(c => c > .002)
-    const lattice = this.floatOk && frame.horizonY >= .58 && this.sceneH >= 80 && hasClouds
-      ? this.lattice.update(gl, this.prog.lattice, this.tri, wind, seed * .013, this.sceneW / this.sceneH)
+    const lattice = this.floatOk && frame.horizonY >= .58 && this.sceneH >= 80 && (hasClouds || mist)
+      ? this.lattice.update(gl, this.prog.lattice, this.tri, wind, seed * .013, this.sceneW / this.sceneH, mist)
       : undefined
     gl.viewport(0, 0, this.sceneW, this.sceneH)
     gl.bindFramebuffer(gl.FRAMEBUFFER, cacheLayer?.dirty ? cacheLayer.atlas.fb : sceneFbo.fb)
@@ -536,45 +551,53 @@ export class SceneRenderer {
     }
     if (cacheLayer?.dirty) {
       gl.viewport(0, -bottom, this.sceneW, this.sceneH)
-      gl.scissor(0, 0, this.sceneW, cacheLayer.rows)
+      const first = cacheLayer.waterEnd - bottom
+      gl.scissor(0, first, this.sceneW, cacheLayer.rows - first)
       drawTerrain()
     }
 
     if (cacheLayer) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFbo.fb)
       gl.viewport(0, 0, this.sceneW, this.sceneH)
-      gl.scissor(0, bottom, this.sceneW, this.sceneH)
+      gl.scissor(0, cacheLayer.waterEnd, this.sceneW, this.sceneH)
     }
-    const clouds = this.prog.clouds
-    clouds.use(gl)
-    clouds.f2(gl, 'uResolution', this.sceneW, this.sceneH)
-    clouds.v3arr(gl, 'uSkyTop', skyTop)
-    clouds.v3arr(gl, 'uSkyHorizon', skyHorizon)
-    clouds.v3arr(gl, 'uSunTint', sunTint)
-    clouds.v3arr(gl, 'uHaze', haze)
-    clouds.v3arr(gl, 'uAmbient', ambient)
-    clouds.f1(gl, 'uHorizonY', frame.horizonY)
-    clouds.f2(gl, 'uSunPos', sun.x, sun.y)
-    clouds.v3arr(gl, 'uCloudX', wind.cloudX)
-    clouds.v3arr(gl, 'uCloudY', wind.cloudY)
-    clouds.f1(gl, 'uSeed', seed * 0.013)
-    clouds.f1(gl, 'uNight', night)
-    clouds.f1(gl, 'uLightning', lt.flash)
-    clouds.f1(gl, 'uFog', p.fogNorm)
-    clouds.f1(gl, 'uOctaves', lvl.octaves)
-    clouds.v3arr(gl, 'uCoverage', frame.cloudCoverage)
-    clouds.v3arr(gl, 'uScale', CLOUD_SCALE)
-    clouds.v3arr(gl, 'uBrightness', CLOUD_LIGHT)
-    clouds.v3arr(gl, 'uWarp', CLOUD_WARP)
-    clouds.f2(gl, 'uShear', wind.x / 25, -wind.depth / 25)
-    this.lattice.bind(gl, clouds, lattice, dropletFbo.tex)
-    clouds.tex(gl, 'uBackdrop', cacheLayer?.atlas.tex ?? dropletFbo.tex, 0)
-    clouds.f2(gl, 'uTerrainRange', cacheLayer ? bottom : 0, cacheLayer?.rows ?? 0)
-    if (hasClouds) drawFullscreenTri(gl, this.tri)
+    if (hasClouds) {
+      const clouds = this.prog.clouds
+      clouds.use(gl)
+      clouds.f2(gl, 'uResolution', this.sceneW, this.sceneH)
+      clouds.v3arr(gl, 'uSkyTop', skyTop)
+      clouds.v3arr(gl, 'uSkyHorizon', skyHorizon)
+      clouds.v3arr(gl, 'uSunTint', sunTint)
+      clouds.v3arr(gl, 'uHaze', haze)
+      clouds.v3arr(gl, 'uAmbient', ambient)
+      clouds.f1(gl, 'uHorizonY', frame.horizonY)
+      clouds.f2(gl, 'uSunPos', sun.x, sun.y)
+      clouds.v3arr(gl, 'uCloudX', wind.cloudX)
+      clouds.v3arr(gl, 'uCloudY', wind.cloudY)
+      clouds.f1(gl, 'uSeed', seed * 0.013)
+      clouds.f1(gl, 'uNight', night)
+      clouds.f1(gl, 'uLightning', lt.flash)
+      clouds.f1(gl, 'uFog', p.fogNorm)
+      clouds.f1(gl, 'uOctaves', lvl.octaves)
+      clouds.v3arr(gl, 'uCoverage', frame.cloudCoverage)
+      clouds.v3arr(gl, 'uScale', CLOUD_SCALE)
+      clouds.v3arr(gl, 'uBrightness', CLOUD_LIGHT)
+      clouds.v3arr(gl, 'uWarp', CLOUD_WARP)
+      clouds.f2(gl, 'uShear', wind.x / 25, -wind.depth / 25)
+      this.lattice.bind(gl, clouds, lattice, dropletFbo.tex, 3)
+      clouds.tex(gl, 'uBackdrop', cacheLayer?.atlas.tex ?? dropletFbo.tex, 6)
+      clouds.f2(gl, 'uTerrainRange', cacheLayer ? bottom : 0, cacheLayer?.rows ?? 0)
+      drawFullscreenTri(gl, this.tri)
+    }
     gl.enable(gl.BLEND)
     gl.scissor(0, bottom, this.sceneW, this.sceneH)
 
     if (!cacheLayer) drawTerrain()
+    else if (cacheLayer.waterEnd > bottom) {
+      gl.scissor(0, bottom, this.sceneW, cacheLayer.waterEnd - bottom)
+      drawTerrain()
+      gl.scissor(0, bottom, this.sceneW, this.sceneH)
+    }
 
     // Разряд — только когда есть вспышка.
     if (lt.active && lt.boltCount >= 2) {
@@ -618,6 +641,42 @@ export class SceneRenderer {
       }
     }
 
+    // Направление на источник света для спекуляра: солнце, а ночью — луна.
+    const lightBody = p.daylight > 0.05 ? sun : moon
+    const ldx = lightBody.x - 0.5
+    const ldy = lightBody.y - 0.5
+    const ldLen = Math.max(1e-4, Math.hypot(ldx, ldy))
+    // Во время дождя высота капель меняется каждый кадр. Для статичного
+    // стекла сохраняем преломление и освещение в разрешении экрана.
+    const lightX = ldx / ldLen
+    const lightY = ldy / ldLen
+    const sheet = this.staticGlass
+    const useLight = sheet && sheet === cache && this.floatOk && !this.lightFailed && sheet.film > 0
+    if (useLight && !this.lightField) {
+      try {
+        this.lightField = createFbo(gl, this.backingW, this.backingH, 'rgba32f', true, false)
+      } catch {
+        this.lightFailed = true
+      }
+    }
+    const field = useLight ? this.lightField : null
+    const key = this.lightKey
+    if (field && (!key || key.glass !== sheet || key.x !== lightX || key.y !== lightY ||
+        key.refraction !== TUNING.refraction)) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, field.fb)
+      gl.viewport(0, 0, field.width, field.height)
+      gl.scissor(0, Math.floor(field.height * OUTPUT_BOTTOM), field.width, field.height)
+      const light = this.prog.light
+      light.use(gl)
+      light.tex(gl, 'uDroplets', dropletFbo.tex, 1)
+      light.f2(gl, 'uResolution', field.width, field.height)
+      light.f2(gl, 'uDropTexel', 1 / this.dropW, 1 / this.dropH)
+      light.f2(gl, 'uSunDirScreen', lightX, lightY)
+      light.f1(gl, 'uRefraction', TUNING.refraction)
+      drawFullscreenTri(gl, this.tri)
+      this.lightKey = { glass: sheet!, x: lightX, y: lightY, refraction: TUNING.refraction }
+    }
+
     /* ============ 6. Bloom ============ */
     if (lvl.bloom) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, bloomA.fb)
@@ -634,12 +693,12 @@ export class SceneRenderer {
       blur.use(gl)
       // Горизонталь: A → B
       gl.bindFramebuffer(gl.FRAMEBUFFER, bloomB.fb)
-      blur.tex(gl, 'uTex', bloomA.tex, 0)
+      blur.tex(gl, 'uTex', bloomA.tex, 2)
       blur.f2(gl, 'uDirection', 1 / this.bloomW, 0)
       drawFullscreenTri(gl, this.tri)
       // Вертикаль: B → A (в A остаётся итог)
       gl.bindFramebuffer(gl.FRAMEBUFFER, bloomA.fb)
-      blur.tex(gl, 'uTex', bloomB.tex, 0)
+      blur.tex(gl, 'uTex', bloomB.tex, 5)
       blur.f2(gl, 'uDirection', 0, 1 / this.bloomH)
       drawFullscreenTri(gl, this.tri)
     } else {
@@ -653,12 +712,10 @@ export class SceneRenderer {
     /* ============ 7. Финальный композит в канвас ============ */
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.viewport(0, 0, this.backingW, this.backingH)
-    gl.scissor(0, Math.floor(this.backingH * HIDDEN_FRACTION), this.backingW, this.backingH)
+    gl.scissor(0, Math.floor(this.backingH * OUTPUT_BOTTOM), this.backingW, this.backingH)
     gl.disable(gl.BLEND)
-    // Прозрачность вне карточки обязательна: без clear с alpha=0 углы
-    // скругления останутся чёрными.
-    gl.clearColor(0, 0, 0, 0)
-    gl.clear(gl.COLOR_BUFFER_BIT)
+    // glass.frag всегда записывает RGBA, включая прозрачные углы.
+    // Очистка этого же прямоугольника перед полной записью избыточна.
 
     const glass = this.prog.glass
     glass.use(gl)
@@ -671,12 +728,9 @@ export class SceneRenderer {
     glass.f1(gl, 'uSeed', seed)
     glass.f2(gl, 'uSway', swayX, swayY)
 
-    // Направление на источник света для спекуляра: солнце, а ночью — луна.
-    const lightBody = p.daylight > 0.05 ? sun : moon
-    const ldx = lightBody.x - 0.5
-    const ldy = lightBody.y - 0.5
-    const ldLen = Math.max(1e-4, Math.hypot(ldx, ldy))
-    glass.f2(gl, 'uSunDirScreen', ldx / ldLen, ldy / ldLen)
+    glass.tex(gl, 'uLightField', field?.tex ?? dropletFbo.tex, 4)
+    glass.f1(gl, 'uBaked', field ? 1 : sheet?.film === 0 ? -1 : 0)
+    glass.f2(gl, 'uSunDirScreen', lightX, lightY)
     glass.f1(gl, 'uSunIntensity', clamp01(p.sunStrength))
     glass.v3arr(gl, 'uSunTint', sunTint)
 
@@ -691,9 +745,9 @@ export class SceneRenderer {
     glass.f1(gl, 'uGrain', TUNING.grain)
     glass.v3arr(gl, 'uFogColor', haze)
     glass.f1(gl, 'uFog', p.fogNorm)
-    const mist = weatherCode === 45 || weatherCode === 48
     const dust = weatherCode === 45 && p.humidity < .35
     if (dust || mist) glass.f2(gl, 'uFogTravel', wind.dx * .022, -wind.dz * .019)
+    this.lattice.bind(gl, glass, lattice, dropletFbo.tex, 3)
     glass.f1(gl, 'uMist', dust ? -1 : mist ? 1 : 0)
     glass.f1(gl, 'uNight', night)
     glass.f1(gl, 'uCornerRadius', TUNING.cornerRadius * Math.min(window.devicePixelRatio || 1, DPR_CAP))
@@ -722,6 +776,8 @@ export class SceneRenderer {
       particles.f1(gl, 'uHorizonY', frame.horizonY)
       particles.f1(gl, 'uSeed', seed * 0.011)
       particles.v3arr(gl, 'uAmbient', ambient)
+      particles.v3arr(gl, 'uRainColor', RAIN_COLOR)
+      particles.v3arr(gl, 'uSnowColor', SNOW_COLOR)
       particles.f1(gl, 'uSplash', 0)
       const angle = input.angleOverride
       particles.f2(gl, 'uManualDir', angle === undefined ? 0 : Math.sin(angle),
@@ -739,8 +795,6 @@ export class SceneRenderer {
         particles.f1(gl, 'uTurbulence', 0)
         // Дождь тем виднее, чем темнее небо; на ярком фоне его выбеливаем.
         particles.f1(gl, 'uOpacity', lerp(0.35, 0.75, clamp01(0.35 + p.precipNorm)) * (1 - night * 0.15))
-        particles.v3arr(gl, 'uRainColor', srgbArray(PARTICLE_COLORS.rain))
-        particles.v3arr(gl, 'uSnowColor', srgbArray(PARTICLE_COLORS.snow))
         drawInstancedQuads(gl, this.quads, rainCount)
       }
 
@@ -754,20 +808,14 @@ export class SceneRenderer {
         particles.f1(gl, 'uWidth', TUNING.snowSize)
         particles.f1(gl, 'uTurbulence', 0.6 + windNorm * 0.9)
         particles.f1(gl, 'uOpacity', lerp(0.5, 0.95, clamp01(p.precipNorm * 1.2)))
-        particles.v3arr(gl, 'uRainColor', srgbArray(PARTICLE_COLORS.rain))
-        particles.v3arr(gl, 'uSnowColor', srgbArray(PARTICLE_COLORS.snow))
         drawInstancedQuads(gl, this.quads, snowCount)
       }
 
       if (splashCount > 0) {
         particles.f1(gl, 'uSplash', 1)
-        particles.f1(gl, 'uSnow', 0)
+        // У брызг своя ветка в обоих шейдерах. Сохраняем параметры
+        // последнего прохода осадков для следующего кадра.
         particles.f1(gl, 'uSplashRate', clamp01(frame.splashRate))
-        particles.f1(gl, 'uSpeed', 1)
-        particles.f1(gl, 'uLength', 1)
-        particles.f1(gl, 'uWidth', 1)
-        particles.f1(gl, 'uTurbulence', 0)
-        particles.f1(gl, 'uOpacity', 1)
         drawInstancedQuads(gl, this.quads, splashCount)
       }
     }
@@ -935,6 +983,10 @@ export class SceneRenderer {
   dispose(): void {
     const gl = this.gl
     this.backdrop.reset(gl)
+    deleteFbo(gl, this.lightField)
+    this.lightField = null
+    this.lightFailed = false
+    this.lightKey = undefined
     deleteFbo(gl, this.sceneFbo)
     deleteFbo(gl, this.dropletFbo)
     deleteFbo(gl, this.bloomA)

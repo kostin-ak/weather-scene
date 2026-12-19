@@ -2,6 +2,7 @@
 // заставляло пересчитывать стили сотен неподвижных элементов.
 export class TreeSway {
   private last = -Infinity
+  private transforms: string[] = []
   private layers: SVGGElement[] = []
   private scenery: Element | null = null
   constructor(private root: HTMLElement) {
@@ -11,6 +12,7 @@ export class TreeSway {
   refresh() {
     const scenery = this.root.querySelector('.nature-still')?.firstElementChild ?? null
     if (this.layers.length && this.scenery === scenery) return
+    this.transforms.length = 0
     this.scenery = scenery
     this.layers = Array.from(this.root.querySelectorAll<SVGGElement>('.conifer-sway, .foliage-sway'))
     this.last = -Infinity
@@ -30,7 +32,10 @@ export class TreeSway {
       const transform = !force
         ? ''
         : `${i < 4 ? 'skewX' : 'rotate'}(${angle.toFixed(2)}deg) scaleY(${scale.toFixed(4)})`
-      if (layer.style.transform !== transform) layer.style.transform = transform
+      if (this.transforms[i] !== transform) {
+        this.transforms[i] = transform
+        layer.style.transform = transform
+      }
     }
   }
 }

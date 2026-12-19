@@ -1,0 +1,5 @@
+Version,Run,Scene,Light,Seconds,CPU,Core,GPU3D,FPS,FrameMs,Quality,Particles,WMO,MeanMHz
+baseline,5,wmo-48,1,25.14,0.984,23.62,1.585,30,33.3,0,0,48,1035
+baseline,5,heavy-rain-windy,1,25.31,0.749,17.97,2.144,30,33.3,0,900,65,849
+optimized,6,wmo-48,1,25.29,0.821,19.71,2.209,30,33.3,0,0,48,857
+optimized,6,heavy-rain-windy,1,25.28,0.847,20.34,2.131,30,33.3,0,900,65,793

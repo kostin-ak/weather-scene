@@ -61,9 +61,21 @@ export class Lighting {
     const festive = theme === 'christmas' || theme === 'newyear'
     this.map.hidden = theme === 'moon' || (!festive && !lit)
     if (this.map.hidden) return
+    // Без гирлянды вся подсветка укладывается в небольшой участок берега.
+    const width = festive ? 380 : 160
+    const height = festive ? 320 : 80
+    if (this.map.width !== width) {
+      this.map.width = width
+      this.map.height = height
+      this.map.style.width = width / 380 * 100 + '%'
+      this.map.style.height = height / 620 * 100 + '%'
+      this.map.style.top = (festive ? 0 : 232 / 620 * 100) + '%'
+    }
     const ctx = this.map.getContext('2d')
     if (!ctx) return
-    ctx.clearRect(0, 0, 380, 320)
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.clearRect(0, 0, width, height)
+    if (!festive) ctx.translate(0, -232)
     const spread = (mist ? 1.52 : 1) * (night ? 1.14 : 1)
     const intensity = night ? 1 : mist ? 0.87 : 0.68
     const glow = (x: number, y: number, w: number, h: number, color: string, alpha: number) => {

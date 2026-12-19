@@ -58,19 +58,9 @@ vec2 shimmerOffset(vec2 uv) {
   return vec2(dx, dy) * strength * 6.0;
 }
 
-void main() {
-  float aspect = uResolution.x / max(uResolution.y, 1.0);
-
-  /* ---- Маска карточки ----
-     Считается в пикселях, а не в uv: радиус скругления должен быть одинаковым
-     по обеим осям, иначе на неквадратном окне углы станут эллиптическими. */
-  vec2 px = (vUv - 0.5) * uResolution;
-  float cardSdf = sdRoundBox(px, uResolution * 0.5, uCornerRadius);
-  // Полоса в 1 px даёт сглаженный край без отдельного MSAA.
-  float cardAlpha = 1.0 - smoothstep(-0.75, 0.75, cardSdf);
-
-  /* ---- Поле капель → нормаль ---- */
-  vec4 dropHere = texture(uDroplets, vUv);
+// xy: смещение луча, z: вертикальный градиент, w: отклик на источник света.
+// Для неподвижной росы и инея вычисляется один раз на направление света.
+vec4 glassLight(float aspect, float height) {
   float hL = texture(uDroplets, vUv - vec2(uDropTexel.x, 0.0)).r;
   float hR = texture(uDroplets, vUv + vec2(uDropTexel.x, 0.0)).r;
   float hD = texture(uDroplets, vUv - vec2(0.0, uDropTexel.y)).r;
@@ -103,6 +93,37 @@ void main() {
   vec2 gradPx = vec2(hR - hL, hU - hD) * 0.5;
   vec3 normalPx = normalize(vec3(-gradPx * 3.0, 1.0));
 
+  // Вектор взгляда — вдоль z (мы смотрим перпендикулярно стеклу).
+  vec3 viewDir = vec3(0.0, 0.0, 1.0);
+  vec3 lightDir = normalize(vec3(uSunDirScreen * vec2(aspect, 1.0), 0.85));
+  vec3 halfVec = normalize(lightDir + viewDir);
+  float spec = pow(max(dot(normalPx, halfVec), 0.0), 64.0);
+  return vec4(-normal.xy * uRefraction * (0.35 + 0.65 * height), gradPx.y, spec);
+}
+
+#ifdef BAKE_LIGHT
+void main() {
+  outColor = glassLight(uResolution.x / max(uResolution.y, 1.), texture(uDroplets, vUv).r);
+}
+#else
+uniform sampler2D uLightField;
+uniform float uBaked;
+void main() {
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
+
+  /* ---- Маска карточки ----
+     Считается в пикселях, а не в uv: радиус скругления должен быть одинаковым
+     по обеим осям, иначе на неквадратном окне углы станут эллиптическими. */
+  vec2 px = (vUv - 0.5) * uResolution;
+  float cardSdf = sdRoundBox(px, uResolution * 0.5, uCornerRadius);
+  // Полоса в 1 px даёт сглаженный край без отдельного MSAA.
+  float cardAlpha = 1.0 - smoothstep(-0.75, 0.75, cardSdf);
+
+  /* ---- Поле капель → нормаль ---- */
+  vec4 dropHere = texture(uDroplets, vUv);
+  vec4 optics = uBaked < -.5 ? vec4(0.) : uBaked > .5 ? texelFetch(uLightField, ivec2(gl_FragCoord.xy), 0)
+                            : glassLight(aspect, dropHere.r);
+  float spec = optics.w;
   float frost = dropHere.b;
   float film = dropHere.g;
   float wetness = dropHere.a;
@@ -110,7 +131,7 @@ void main() {
   /* ---- Рефракция ---- */
   // Смещение пропорционально нормали: капля работает как линза, и изображение
   // внутри неё перевёрнуто. Знак минус даёт именно переворот.
-  vec2 refractOffset = -normal.xy * uRefraction * (0.35 + 0.65 * dropHere.r);
+  vec2 refractOffset = optics.xy;
 
   vec2 sampleUv = clamp(vUv + uSway + shimmerOffset(vUv) + refractOffset, 0.0005, 0.9995);
   vec3 col = texture(uScene, sampleUv).rgb;
@@ -153,11 +174,6 @@ void main() {
   }
 
   /* ---- Спекулярный блик на каплях ---- */
-  // Вектор взгляда — вдоль z (мы смотрим перпендикулярно стеклу).
-  vec3 viewDir = vec3(0.0, 0.0, 1.0);
-  vec3 lightDir = normalize(vec3(uSunDirScreen * vec2(aspect, 1.0), 0.85));
-  vec3 halfVec = normalize(lightDir + viewDir);
-  float spec = pow(max(dot(normalPx, halfVec), 0.0), 64.0);
   // Ночью бликует не солнце, а луна и городские источники — слабее и холоднее.
   vec3 specTint = mix(uSunTint, vec3(0.6, 0.7, 1.0), uNight);
   /*
@@ -181,8 +197,8 @@ void main() {
   float rim = smoothstep(0.35, 0.0, abs(dropHere.r - 0.45)) * 0.12 * wetness;
   col += specTint * rim * srcAmt;
   // Затенённый край и отражение неба на выпуклой стороне капли.
-  col *= 1. - .43 * smoothstep(.045,.26,gradPx.y);
-  col += vec3(.62,.8,1.) * smoothstep(.12,.31,-gradPx.y) * (.25 + .75 * wetness);
+  col *= 1. - .43 * smoothstep(.045,.26,optics.z);
+  col += vec3(.62,.8,1.) * smoothstep(.12,.31,-optics.z) * (.25 + .75 * wetness);
 
   /* ---- Дымка поверх всего ---- */
   if (uFog > 0.005) {
@@ -191,7 +207,11 @@ void main() {
     float mist = 0.;
     if (abs(uMist) > .5) {
       vec2 q = vUv * vec2(3.5, 18.);
-      float bank = fbm(q - uFogTravel, 3);
+      vec2 p = q - uFogTravel;
+      vec2 octave2 = turn * p * 2.03;
+      float bank = uUseLattice > .5
+        ? (lowPair(p,12) + .125 * cell(turn * octave2 * 2.03,14)) / .875
+        : fbm(p,3);
       mist = (.39 + .69 * bank) * (1. - smoothstep(.54,.94,vUv.y));
     }
     vec3 fogColor = mix(uFogColor * vec3(.62,.78,.96), vec3(.15,.23,.34), .23);
@@ -235,3 +255,4 @@ void main() {
   float a = clamp(cardAlpha, 0.0, 1.0);
   outColor = vec4(max(col, vec3(0.0)) * a, a);
 }
+#endif

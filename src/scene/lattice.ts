@@ -13,7 +13,9 @@ import type { Wind } from './wind.ts'
 export class CloudLattice {
   private table: Fbo | null = null
   private failed = false
-  private origins = new Float32Array(24)
+  private origins = new Float32Array(30)
+  private fogReady = false
+  private uploads = new WeakSet<Program>()
 
   update(
     gl: WebGL2RenderingContext,
@@ -22,6 +24,7 @@ export class CloudLattice {
     wind: Wind,
     seed: number,
     aspect: number,
+    fog: boolean,
   ) {
     // Для портретной карточки первая октава занимает менее 21 ячейки
     // по каждой оси. С учётом поворота, масштаба 2.03 и запаса на сдвиг
@@ -34,7 +37,7 @@ export class CloudLattice {
     let dirty = !this.table
     if (!this.table) {
       try {
-        this.table = createFbo(gl, 96, 1152, 'rgba32f', true, false)
+        this.table = createFbo(gl, 96, 1440, 'rgba32f', true, false)
       } catch {
         this.failed = true
         return
@@ -60,10 +63,32 @@ export class CloudLattice {
         dirty = true
       }
     }
+    // Три октавы тумана занимают хвост общей таблицы. В видимой части
+    // экрана высота поля до поворота составляет около 11 ячеек.
+    if (fog) {
+      let x = 1.75 - wind.dx * 0.022
+      let y = 12.4 + wind.dz * 0.019
+      if (
+        !this.fogReady ||
+        Math.abs(x - this.origins[24]! - 48) > 2 ||
+        Math.abs(y - this.origins[25]! - 48) > 2
+      ) {
+        for (let j = 24; j < 30; j += 2) {
+          this.origins[j] = Math.round(x) - 48
+          this.origins[j + 1] = Math.round(y) - 48
+          const next = (0.8 * x - 0.6 * y) * 2.03
+          y = (0.6 * x + 0.8 * y) * 2.03
+          x = next
+        }
+        dirty = true
+        this.fogReady = true
+      }
+    }
     if (dirty) {
+      this.uploads = new WeakSet()
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.table.fb)
-      gl.viewport(0, 0, 96, 1152)
-      gl.scissor(0, 0, 96, 1152)
+      gl.viewport(0, 0, 96, 1440)
+      gl.scissor(0, 0, 96, 1440)
       program.use(gl)
       program.v2arr(gl, 'uOrigins[0]', this.origins)
       drawFullscreenTri(gl, tri)
@@ -71,10 +96,19 @@ export class CloudLattice {
     return this.table.tex
   }
 
-  bind(gl: WebGL2RenderingContext, clouds: Program, tex: WebGLTexture | undefined, fallback: WebGLTexture) {
-    clouds.tex(gl, 'uLattice', tex ?? fallback, 1)
+  bind(
+    gl: WebGL2RenderingContext,
+    clouds: Program,
+    tex: WebGLTexture | undefined,
+    fallback: WebGLTexture,
+    unit = 1,
+  ) {
+    clouds.tex(gl, 'uLattice', tex ?? fallback, unit)
     clouds.f1(gl, 'uUseLattice', tex ? 1 : 0)
-    if (tex) clouds.v2arr(gl, 'uOrigins[0]', this.origins)
+    if (tex && !this.uploads.has(clouds)) {
+      clouds.v2arr(gl, 'uOrigins[0]', this.origins)
+      this.uploads.add(clouds)
+    }
   }
 
   dispose(gl: WebGL2RenderingContext) {

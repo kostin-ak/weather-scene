@@ -68,6 +68,14 @@ try {
     await page.click('.w-gallery')
     await page.click('[data-theme-id=' + id + ']')
     await visible('.w-root[data-theme=' + id + ']')
+    if (id === 'plain' || id === 'newyear' || id === 'christmas') {
+      const lighting = await page.locator('.light-map').evaluate((c) => {
+        const y = c.height === 80 ? 259 - 232 : 259
+        const alpha = c.getContext('2d').getImageData(59, y, 1, 1).data[3]
+        return [c.width, c.height, alpha > 0]
+      })
+      assert.deepEqual(lighting, id === 'plain' ? [160, 80, true] : [380, 320, true])
+    }
     await snap('theme-' + id)
     if (['space', 'moon', 'earth-day', 'may-day'].includes(id)) {
       await visible('.celebrate .' + id)

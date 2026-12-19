@@ -19,6 +19,7 @@ export class Backdrop {
   private latitude = 0
   private seed = 0
   private pollution = 0
+  private frozen = false
 
   reset(gl: WebGL2RenderingContext) {
     deleteFbo(gl, this.atlas)
@@ -45,7 +46,6 @@ export class Backdrop {
     if (
       !stable ||
       this.failed ||
-      ice < 1 ||
       flash !== 0 ||
       frame.starVisibility > 0.003 ||
       !frame.cloudCoverage.some((c) => c > 0.002)
@@ -62,14 +62,19 @@ export class Backdrop {
       }
     }
     const dirty =
+      (ice >= 1) !== this.frozen ||
       frame !== this.baked ||
       this.latitude !== latitude ||
       this.seed !== seed ||
       this.pollution !== pollution
+    this.frozen = ice >= 1
     this.baked = frame
     this.latitude = latitude
     this.seed = seed
     this.pollution = pollution
-    return { ...layout, atlas: this.atlas, dirty }
+    // Живая вода рисуется в нижней области отдельно. Первый ряд суши
+    // перекрывает границу, в том числе на дробной высоте горизонта.
+    const waterEnd = ice < 1 ? Math.ceil(scene.height * frame.horizonY) : bottom
+    return { ...layout, atlas: this.atlas, dirty, waterEnd }
   }
 }

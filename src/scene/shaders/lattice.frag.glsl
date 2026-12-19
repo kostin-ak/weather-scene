@@ -1,5 +1,5 @@
 // Один тексель хранит четыре узла ячейки. Порядок совпадает с vnoise.
-uniform vec2 uOrigins[12];
+uniform vec2 uOrigins[15];
 out vec4 outColor;
 
 void main() {
