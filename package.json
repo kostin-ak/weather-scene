@@ -19,6 +19,7 @@
     "package": "powershell -ExecutionPolicy Bypass -File scripts/package.ps1",
     "check:extensions": "node scripts/check-extensions.mjs",
     "test:backdrop": "node scripts/check-backdrop.mjs",
+    "visibility:install": "powershell -ExecutionPolicy Bypass -File scripts/visibility.ps1 -Install",
     "test:widget": "node scripts/check-widget.mjs"
   },
   "devDependencies": {

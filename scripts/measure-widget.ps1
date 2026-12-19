@@ -1,4 +1,5 @@
 param([string]$OutFile = "$env:TEMP\weather-scene.csv", [int]$Seconds = 10,
+  [switch]$CoverSuite,
   [switch]$CompositionSuite,
   [switch]$IsolateLayers,
   [switch]$ProfileBlizzard,
@@ -8,6 +9,11 @@ param([string]$OutFile = "$env:TEMP\weather-scene.csv", [int]$Seconds = 10,
   [switch]$WindSuite,
   [string[]]$Scenes = @('clear-noon-summer','frost-clear-night','heavy-rain-windy','blizzard','fog-valley'))
 if (($CompareNature -and $CompareDrips) -or ($WindSuite -and ($CompareDrips -or $CompareNature))) { throw 'Choose only one effect' }
+if ($CoverSuite) {
+  if ($IsolateLayers) { throw 'Choose one suite' }
+  if (!$PSBoundParameters.ContainsKey('Scenes')) { $Scenes = @('blizzard') }
+  $CompositionSuite = $true
+}
 if ($CompositionSuite -or $IsolateLayers) {
   $EffectsSuite = $true
   if ($IsolateLayers -and !$PSBoundParameters.ContainsKey('Scenes')) { $Scenes = @('blizzard') }
@@ -20,7 +26,7 @@ if ($ProfileBlizzard) {
 }
 if ($EffectsSuite) {
   if ($ProfileBlizzard -or $CompareDrips -or $CompareNature -or $WindSuite) { throw 'Choose only one effect' }
-  if (!$IsolateLayers -and !$PSBoundParameters.ContainsKey('Scenes')) { $Scenes = @('blizzard','heavy-rain-windy','fog-valley','wmo-48') }
+  if (!$IsolateLayers -and !$CoverSuite -and !$PSBoundParameters.ContainsKey('Scenes')) { $Scenes = @('blizzard','heavy-rain-windy','fog-valley','wmo-48') }
   $null = Get-Command nvidia-smi
 }
 if ($WindSuite) { $Scenes = @('spring-orchard','autumn-leaves','heavy-rain-windy','blizzard') }
@@ -81,14 +87,36 @@ try {
     $line = $monitor.StandardOutput.ReadLineAsync()
   }
   Invoke-WidgetScript "window.__wsBenchLit=!!document.querySelector('.lit');if(!window.__wsBenchLit)document.querySelector('.w-house').click()"
+  if ($CoverSuite) { . "$PSScriptRoot/cover.ps1" }
   $i=0
   foreach ($scene in $Scenes) {
     Invoke-WidgetScript "window.dispatchEvent(new CustomEvent('weatherpreview',{detail:'$scene'}))"
     Start-Sleep -Milliseconds 2100
     $modes = if ($ProfileBlizzard -or $EffectsSuite) { @(1) } elseif ($WindSuite) { @(1,1) } else { @(($i%2),(1-($i%2))) }
     if ($IsolateLayers) { $modes = @('full','scene','hidden','ui','full') }
+    if ($CoverSuite) { $modes = @('visible','partial','covered','resumed') }
     foreach ($mode in $modes) {
-      $on = if ($IsolateLayers) { 1 } else { $mode }
+      if ($CoverSuite) {
+        $wake = 0
+        switch ($mode) {
+          'partial' {
+            $f.Width = [int]($w / 2)
+            $f.Show()
+            $f.TopMost = $false
+            $f.TopMost = $true
+            if (!$f.TopMost) { throw 'Cannot cover the widget' }
+          }
+          'covered' { $f.Width = $w }
+          'resumed' {
+            Invoke-WidgetScript "void(window.__wsDraws.at=0)"
+            Wait-Cover 180
+            $wake = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+            $f.Hide()
+          }
+        }
+        Wait-Cover 1600
+      }
+      $on = if ($IsolateLayers -or $CoverSuite) { 1 } else { $mode }
       if ($IsolateLayers) {
         $ui = if ($mode -in 'scene','hidden') { 'hidden' } else { 'visible' }
         $canvas = if ($mode -in 'ui','hidden') { 'hidden' } else { 'visible' }
@@ -106,12 +134,13 @@ try {
       }
       Start-Sleep -Milliseconds 900
       if ($systemCpu) { $null = $systemCpu.NextValue() }
+      if ($CoverSuite) { Invoke-WidgetScript "void(window.__wsDraws.n=0)" }
       $start = [datetime]::Now
       $clock = [Diagnostics.Stopwatch]::StartNew()
       $cpu = Get-WidgetCpu
       $gpu = Get-WidgetGpu
       if ($CompositionSuite) {
-        Start-Sleep -Seconds $Seconds
+        if ($CoverSuite) { Wait-Cover ($Seconds*1000) } else { Start-Sleep -Seconds $Seconds }
       } elseif ($ProfileBlizzard -or $EffectsSuite) {
         $clocks = [Collections.Generic.List[int]]::new()
         $lastGpu = $gpu
@@ -141,6 +170,9 @@ try {
       $gpu = (Get-WidgetGpu) - $gpu
       $elapsed = $clock.Elapsed.TotalSeconds
       $end = [datetime]::Now
+      if ($CoverSuite) {
+        Invoke-WidgetScript "RainmeterAPI.Bang('!Log WSdraws-'+window.__wsDraws.n+','+window.__wsDraws.at)"
+      }
       if ($systemCpu) { $load = $systemCpu.NextValue() }
       if ($CompositionSuite) {
         $samples = @(
@@ -171,6 +203,14 @@ try {
         Core=[math]::Round($cpu*100/$elapsed,2); GPU3D=[math]::Round($gpu*100/$elapsed,3)
         FPS=$Matches[1]; FrameMs=$Matches[2]; Quality=$Matches[3]; Particles=$Matches[4]; WMO=$Matches[5]
       }
+      if ($CoverSuite) {
+        $drawing = ($tail | Select-String 'WSdraws-' | Select-Object -Last 1).Line
+        if ($drawing -notmatch 'WSdraws-(\d+),(\d+)') { throw 'Frame counter unavailable' }
+        $result | Add-Member -NotePropertyName Frames -NotePropertyValue ([int]$Matches[1])
+        $latency = [long]$Matches[2] - $wake
+        if ($wake -and $latency -ge 0) { $result | Add-Member -NotePropertyName WakeMs -NotePropertyValue $latency }
+        else { $result | Add-Member -NotePropertyName WakeMs -NotePropertyValue '' }
+      }
       if ($CompareNature) {
         $result.Light=1
         $result | Add-Member -NotePropertyName Nature -NotePropertyValue $on
@@ -196,6 +236,10 @@ try {
     $i++
   }
 } finally {
+  if ($CoverSuite -and $f) {
+    $f.Dispose()
+    Invoke-WidgetScript "window.__wsDraws?.restore();delete window.__wsDraws"
+  }
   if ($systemCpu) { $systemCpu.Dispose() }
   if ($monitor -and $line) {
     if (!$monitor.HasExited) { $monitor.Kill() }

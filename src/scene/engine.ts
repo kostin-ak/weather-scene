@@ -396,6 +396,13 @@ export class SceneRenderer {
     return this.reducedMotion ? Math.min(cap, 15) : cap
   }
 
+  resume(): void {
+    // Force the next frame, excluding the pause from particle travel and FPS.
+    this.lastRenderStart = -Infinity
+    this.frameMsAccum = 0
+    this.frameCount = 0
+  }
+
   canRender(now = performance.now(), cap = this.fpsCap()): boolean {
     return now - this.lastRenderStart >= 1000 / cap - 1.5
   }
@@ -408,7 +415,7 @@ export class SceneRenderer {
     // кадр не должен стоить ничего, кроме этой проверки.
     const cap = this.fpsCap()
     if (!this.canRender(t0, cap)) return
-    const interval = t0 - this.lastRenderStart
+    const interval = this.lastRenderStart === -Infinity ? 0 : t0 - this.lastRenderStart
     this.lastRenderStart = t0
 
     /*

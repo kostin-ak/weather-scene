@@ -77,6 +77,7 @@ declare global {
      * пишет статистику яркости в лог Rainmeter. Возвращает ту же строку.
      */
     __wsProbe?: () => string
+    __wsCover?: (covered: boolean) => void
     /** Показывает подсказку по горячим клавишам (пункт контекстного меню). */
     __wsShowHelp?: () => void
   }

@@ -100,6 +100,7 @@ interface App {
 
   startTime: number
   lastTimestamp: number
+  pausedMs: number
   targetAt: number | null
   poller: WeatherPoller
   lastScale?: number
@@ -234,6 +235,7 @@ async function main(): Promise<void> {
     frame: null,
     startTime: performance.now(),
     lastTimestamp: performance.now(),
+    pausedMs: 0,
     targetAt: null,
     poller: null!,
     lastUiUpdate: 0,
@@ -653,28 +655,46 @@ function unwrapAngle(current: number, target: number): number {
 function runFrames(state: App): void {
   let frameId = 0
   let timer = 0
-  const visible = (): void => {
-    if (document.hidden) {
-      window.cancelAnimationFrame(frameId)
-      window.clearTimeout(timer)
-    } else {
-      frameId = window.requestAnimationFrame(tick)
-    }
-  }
+  let covered = false
+  let pausedAt: number | null = null
+  let running = false
 
-  const tick = (timestamp: number): void => {
-    if (document.hidden) return
+  const tick = (now: number): void => {
+    if (!running) return
+    const timestamp = now - state.pausedMs
     const renderer = state.renderer
     const animate = renderer && state.snapshot && !state.settingsPanel?.isOpen
     if (animate) frameId = window.requestAnimationFrame(tick)
     else timer = window.setTimeout(() => tick(performance.now()), 250)
-
-    if (!animate || renderer.canRender() || timestamp - state.lastUiUpdate >= 1000) {
+    if (!animate || renderer.canRender() || timestamp - state.lastUiUpdate >= 1000)
       updateFrame(state, timestamp)
-    }
   }
-  document.addEventListener('visibilitychange', visible)
-  visible()
+
+  const sync = (): void => {
+    const active = !covered && !document.hidden
+    if (active === running && (running || pausedAt !== null)) return
+    running = active
+    if (!active) {
+      pausedAt = performance.now()
+      window.cancelAnimationFrame(frameId)
+      window.clearTimeout(timer)
+      return
+    }
+    if (pausedAt !== null) {
+      state.pausedMs += performance.now() - pausedAt
+      pausedAt = null
+      state.lastUiUpdate = -Infinity
+      state.renderer?.resume()
+    }
+    frameId = window.requestAnimationFrame(tick)
+  }
+  window.__wsCover = (value) => {
+    covered = value === true
+    sync()
+  }
+  document.addEventListener('visibilitychange', sync)
+  void state.adapter.syncVisibility?.()
+  sync()
 }
 
 function updateFallbackAt(state: App, now: number): void {
@@ -992,11 +1012,11 @@ function createDevPanel(state: App, host: HTMLElement, openSettings: () => void)
       state.adapter.log(`time frozen=${String(state.devState.frozen)}`, 'debug')
     },
     onToggleAutoCycle() {
-      state.lastCycleSwitch = performance.now()
+      state.lastCycleSwitch = performance.now() - state.pausedMs
       state.adapter.log(`auto-cycle=${String(state.devState.autoCycle)}`, 'debug')
     },
     onForceLightning() {
-      state.renderer?.lightning.strike((performance.now() - state.startTime) / 1000)
+      state.renderer?.lightning.strike((performance.now() - state.pausedMs - state.startTime) / 1000)
     },
     onReset() {
       state.devState.paramOverrides = {}

@@ -286,6 +286,43 @@ try {
     await page.waitForTimeout(450)
     await snap('wind-' + dir)
   }
+  // Count actual WebGL draws. The FPS probe retains the last visible sample.
+  const wake = await page.evaluate(async () => {
+    const gl = document.getElementById('scene').getContext('webgl2')
+    const draw = gl.drawArrays
+    let calls = 0
+    let first = 0
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+    gl.drawArrays = function (...args) {
+      calls++
+      if (!first) first = performance.now()
+      return draw.apply(this, args)
+    }
+    try {
+      window.__wsCover(true)
+      window.__wsCover(true)
+      await wait(300)
+      const paused = calls
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+      window.__wsCover(false)
+      await wait(160)
+      const stillHidden = calls
+      delete document.hidden
+      const start = performance.now()
+      document.dispatchEvent(new Event('visibilitychange'))
+      window.__wsCover(false)
+      window.__wsCover(false)
+      await wait(350)
+      return { paused, stillHidden, calls, delay: first - start }
+    } finally {
+      delete document.hidden
+      gl.drawArrays = draw
+    }
+  })
+  assert.equal(wake.paused, 0)
+  assert.equal(wake.stillHidden, 0)
+  assert.ok(wake.calls > 0 && wake.delay >= 0 && wake.delay < 250, JSON.stringify(wake))
   await page.addInitScript(() => {
     const getContext = HTMLCanvasElement.prototype.getContext
     HTMLCanvasElement.prototype.getContext = function (type, ...args) {

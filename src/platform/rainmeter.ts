@@ -121,6 +121,15 @@ export class RainmeterAdapter implements PlatformAdapter {
     this.log(`encoding: ${diagnoseEncoding(this.rawLocationName)}`, 'debug')
   }
 
+  async syncVisibility(): Promise<void> {
+    try {
+      if ((await this.api.ReadString('VisibilityMode', 'Calc')) === 'Plugin')
+        this.bang('!CommandMeasure MeasureVisibility Sync')
+    } catch {
+      // Older hosts can still use Page Visibility.
+    }
+  }
+
   async getSettings(): Promise<WidgetSettings> {
     return this.settings
   }

@@ -32,6 +32,7 @@ export interface PlatformAdapter {
 
   /** Асинхронная инициализация: чтение настроек, установка хуков. */
   init(): Promise<void>
+  syncVisibility?(): void
 
   getSettings(): Promise<WidgetSettings>
 
