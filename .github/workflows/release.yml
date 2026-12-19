@@ -47,7 +47,7 @@ jobs:
       - uses: actions/download-artifact@v5
         with:
           name: WeatherScene-x64
-      - run: sha256sum -c WeatherScene-Setup.exe.sha256
+      - run: tr -d '\r' < WeatherScene-Setup.exe.sha256 | sha256sum -c -
       - name: Publish verified installer
         env:
           GH_TOKEN: ${{ github.token }}

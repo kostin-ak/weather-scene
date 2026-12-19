@@ -119,6 +119,11 @@ public static class Prerequisites
                 verify(path);
                 installing();
                 var start = new ProcessStartInfo(path, arguments) { WorkingDirectory = dir, UseShellExecute = false };
+                if (url == RainUrl)
+                {
+                    start.UseShellExecute = true;
+                    start.Verb = "runas";
+                }
                 using (Process process = Process.Start(start))
                 {
                     process.WaitForExit();

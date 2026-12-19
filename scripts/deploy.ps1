@@ -41,41 +41,22 @@ $dest = Join-Path $skinPath $SkinName
 
 Write-Host "Копирую skin\ -> $dest" -ForegroundColor Cyan
 
-if (Test-Path -LiteralPath $dest) {
-    $item = Get-Item -LiteralPath $dest -Force
-    if ($item.LinkType) {
-        # Если раньше стоял junction, убираем его: копировать в него означало бы
-        # писать прямо в репозиторий, и смысл развёртывания теряется.
-        Write-Host 'Найден junction, удаляю ссылку (содержимое не трогается)' -ForegroundColor Yellow
-        $item.Delete()
-    } else {
-        Remove-Item -LiteralPath $dest -Recurse -Force
-    }
+if ((Test-Path -LiteralPath $dest) -and (Get-Item -LiteralPath $dest -Force).LinkType) {
+    throw 'Для ссылки на исходники используйте npm run build.'
 }
-
-# dist не копируем — его соберём сразу в целевую папку.
-New-Item -ItemType Directory -Path $dest -Force | Out-Null
-Copy-Item -Path (Join-Path $repoRoot 'skin\*') -Destination $dest -Recurse -Force -Exclude 'dist'
-
+$res = Join-Path $dest '@Resources'
+$null = New-Item -ItemType Directory -Force -Path "$res\cache","$res\extensions","$res\config"
+Copy-Item -LiteralPath 'skin\WeatherScene.ini','skin\_Spike.ini' -Destination $dest -Force
+Copy-Item -LiteralPath 'skin\@Resources\extension-files.lua','skin\@Resources\spike' -Destination $res -Recurse -Force
+$settings = Join-Path $res 'config\settings.inc'
+if (!(Test-Path -LiteralPath $settings)) {
+    Get-Content -LiteralPath 'skin\@Resources\config\settings.inc.example' -Raw -Encoding UTF8 |
+        Set-Content -LiteralPath $settings -NoNewline -Encoding Unicode
+}
 Write-Host 'Собираю vite в целевую папку...' -ForegroundColor Cyan
 $outDir = Join-Path $dest '@Resources\dist'
 npm run build:only -- --outDir "$outDir" --emptyOutDir
 if ($LASTEXITCODE -ne 0) { throw 'Сборка vite завершилась с ошибкой' }
-
-node scripts/ensure-bom.mjs | Out-Null
-# -File обязателен: без него -Recurse -Include возвращает и каталоги,
-# а ReadAllBytes на каталоге падает с Access denied.
-Get-ChildItem -LiteralPath $dest -Recurse -File |
-    Where-Object { $_.Name -ne 'settings.inc' -and $_.Extension -in '.ini', '.inc' } |
-    ForEach-Object {
-        $bytes = [System.IO.File]::ReadAllBytes($_.FullName)
-        $hasBom = $bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF
-        $nonAscii = @($bytes | Where-Object { $_ -gt 127 }).Count
-        if (-not $hasBom -and $nonAscii -gt 0) {
-            [System.IO.File]::WriteAllBytes($_.FullName, ([byte[]](0xEF, 0xBB, 0xBF)) + $bytes)
-            Write-Host "  + BOM: $($_.Name)"
-        }
-    }
 
 Write-Host ''
 Write-Host "Готово: $dest" -ForegroundColor Green

@@ -1,5 +1,7 @@
 # Weather Scene
 
+[**Скачать для Windows x64**](https://github.com/kostin-ak/weather-scene/releases/latest/download/WeatherScene-Setup.exe) · [Все выпуски](https://github.com/kostin-ak/weather-scene/releases) · [Статус сборки](https://github.com/kostin-ak/weather-scene/actions/workflows/release.yml)
+
 **Виджет погоды для рабочего стола Windows** · Rainmeter · WebView2 · WebGL2
 
 [Энергосбережение](docs/occlusion.md) · [Галерея из 58 снимков](docs/gallery.md) · [Примеры расширений и настроек](docs/examples.md) · [Установка](#быстрый-старт) · [Свои темы](docs/extensions.md) · [Замеры](docs/performance.md) · [Разработка](#проверки-в-браузере)
@@ -122,29 +124,17 @@ Open-Meteo отдаёт до 168 прошедших часов вместе с �
 
 ## Быстрый старт
 
-Для виджета нужны Rainmeter и [плагин WebView2](https://github.com/CDNSPTR/WebView2_Rainmeter_Plugin).
-Для сборки установите Node.js с npm. Команды выполняются в корне репозитория.
+1. [Скачайте WeatherScene-Setup.exe](https://github.com/kostin-ak/weather-scene/releases/latest/download/WeatherScene-Setup.exe) для Windows 10/11 x64 с .NET Framework 4.8.
+2. Откройте файл и нажмите **Установить**. Если Rainmeter или Microsoft Edge WebView2 Runtime отсутствуют, понадобится интернет. Для установки Rainmeter Windows может запросить разрешение.
+3. На виджете нажмите на ползунки, выберите Open-Meteo и найдите город. До этого виджет показывает демонстрационную сцену.
 
-```powershell
-npm install
-powershell -ExecutionPolicy Bypass -File scripts\link-skin.ps1
-npm run build
-```
+В комплект входят [WebView2 для Rainmeter](https://github.com/NSTechBytes/WebView2/releases/tag/v1.0.0) и WeatherVisibility. Когда виджет полностью закрыт окнами, анимация приостанавливается. [Как работает пауза](docs/occlusion.md).
 
-`link-skin.ps1` создаёт junction из папки скинов Rainmeter в `skin/` этого
-репозитория — правки подхватываются по `!Refresh` без копирования. Если
-Rainmeter не перечисляет скины через junction (проверяется в Phase 0, у нас
-проверено и работает), есть запасной путь: `scripts\deploy.ps1`.
+**Обновление.** Скачайте свежий EXE по той же ссылке и нажмите **Обновить**. Rainmeter кратковременно перезапустится. Установщик сохраняет `@Resources/config/settings.inc`, расширения, кэш и расположение виджета. Правки в самом `WeatherScene.ini` заменяются. Перенесите свои параметры в секцию `[Variables]` файла `settings.inc`. Значение `VisibilityMeasure=Calc` оставляет паузу при перекрытии выключенной.
 
-Чтобы при полном перекрытии окна виджет автоматически останавливал анимацию, выполните `npm run visibility:install` перед загрузкой скина. Для этой дополнительной функции нужны Rainmeter x64, Visual Studio Build Tools с C++ и Windows SDK. [Установка и замеры](docs/occlusion.md).
+Установщик пока без цифровой подписи. На [странице выпуска](https://github.com/kostin-ak/weather-scene/releases/latest) рядом с EXE опубликован файл SHA‑256. Для сравнения выполните в PowerShell в папке загрузки `Get-FileHash .\WeatherScene-Setup.exe`.
 
-Затем в Rainmeter: Manage → WeatherScene → Load. Или из командной строки:
-
-```powershell
-Rainmeter.exe !ActivateConfig "WeatherScene" "WeatherScene.ini"
-```
-
-При первом запуске виджет показывает демонстрационную сцену. В настройках выберите свой город и Open-Meteo для реальной погоды без ключа.
+Если используется портативный Rainmeter x64, запустите его перед установкой. Для рабочей копии со ссылкой на `skin/` используйте [сборку из исходников](#разработка). Установщик не записывает файлы поверх такой ссылки.
 
 ## Настройка
 
@@ -172,9 +162,7 @@ OWM — второй, необязательный провайдер. Open-Mete
 `WeatherScene.ini` подстановкой `#OwmApiKey#`, а запрос делает `curl.exe`
 через меру `RunCommand`. JS получает только признак «ключ задан» (`0`/`1`)
 из меры `MeasureOwmKeySet` и читает готовый JSON из `@Resources/cache/`.
-В DevTools → Network ключа не видно. Это же снижает остроту
-[issue #18](https://github.com/CDNSPTR/WebView2_Rainmeter_Plugin/issues/18),
-где `RainmeterAPI.Bang` умеет запускать произвольные процессы.
+В DevTools → Network ключа не видно. `RainmeterAPI.Bang` умеет запускать произвольные процессы.
 
 Тарифы: `free` (без карты, два запроса — `/data/2.5/weather` и
 `/data/2.5/forecast`, шаг 3 часа) и `onecall` (`/data/3.0/onecall`, одним
@@ -187,27 +175,20 @@ npm run dev        # vite dev server, http://localhost:5173
 npm test           # модульные тесты Vitest
 npm run typecheck  # tsc --noEmit, strict
 npm run build      # проверка типов + сборка в skin/@Resources/dist + UTF-8 BOM
-npm run package    # staging-каталог для упаковки .rmskin
+npm run package    # установщик Windows x64 и SHA-256
 ```
 
-### Упаковка .rmskin
+### Сборка установщика и выпуск
 
-`scripts/package.ps1` собирает приложение и раскладывает `build/WeatherScene/`
-ровно в том виде, в котором его ожидает Skin Packager, затем печатает значения
-всех трёх шагов пакера.
+Для сборки нужны Windows x64, Node.js 24, Visual Studio Build Tools с C++ x64 и Windows SDK. Выполните `npm ci`, затем `npm run package`. Скрипт компилирует WeatherVisibility, сверяет SHA‑256 архива WebView2, собирает EXE системным компилятором C# и проверяет установку в отдельной временной папке. Результат находится в `build/WeatherScene-Setup.exe`, рядом лежит контрольная сумма. Для повторной проверки можно запустить EXE с `--self-test` и проверить код возврата.
 
-Сам `.rmskin` скрипт **не создаёт, и это не недоработка**: формат —
-модифицированный ZIP с метаданными целостности, Rainmeter отказывается ставить
-обычный ZIP с переименованным расширением и проверяет, что пакет создан именно
-официальным Skin Packager и не изменялся. Обойти это означало бы подделывать
-подпись установщика. Последний клик остаётся ручным: Manage → «Create .rmskin
-package...».
+В пакет попадают только файлы приложения, плагины, лицензии и настройки из `settings.inc.example`. При чистой установке INI и настройки записываются в UTF‑16LE с BOM. Существующий файл настроек не перекодируется. При ошибке записи установщик пытается восстановить заменённые файлы. Установка внешних компонентов в этот откат не входит.
 
-Из staging исключаются `_Spike.ini`, страница-зонд `spike/`, source maps
-(они раскрывают исходники в DevTools) и пользовательский `settings.inc`;
-взамен кладётся копия из `settings.inc.example`, чтобы свежая установка
-заработала сразу. Опцию **Variables files** при упаковке нужно указать
-обязательно — без неё переустановка сотрёт город, единицы и ключ OWM.
+[GitHub Actions](https://github.com/kostin-ak/weather-scene/actions/workflows/release.yml) проверяет ветку main и pull request на Windows. После сборки на чистой машине запускаются установка и обновление в Rainmeter. Для выпуска обновите версию в `package.json`, `package-lock.json` и `skin/WeatherScene.ini`. После успешной проверки main отправьте тег вида `vX.Y.Z` с той же версией. Отдельное задание публикует проверенные EXE и SHA‑256 в GitHub Releases. Обычный push в main ничего не публикует.
+
+### Разработка в Rainmeter
+
+Для живой разработки с Rainmeter x64 установите [плагин WebView2](https://github.com/NSTechBytes/WebView2/releases/tag/v1.0.0) и выполните `npm ci`, `npm run build`, `npm run link`, `npm run visibility:install`. Загрузите WeatherScene.ini в Rainmeter. Скрипт link создаёт ссылку на папку `skin/`. Для проверки изменений пересоберите проект и обновите скин.
 
 ## Проверки в браузере
 
@@ -430,8 +411,7 @@ temp=-14.0C code=75
 WebGL2 доступен, а вот fetch к внешнему API и localStorage нет.
 
 **Ровно одна мера WebView2 на скин.** Опция `Clickthrough` общая на инстанс,
-поэтому две меры дрались бы за неё
-([issue #16](https://github.com/CDNSPTR/WebView2_Rainmeter_Plugin/issues/16)).
+поэтому две меры конфликтовали бы.
 У нас одна мера `MeasureWebView` + метр `MeterBounds`, задающий габариты окна.
 
 **`HostTransparency` не трогали.** Плагин подменяет им системную переменную
@@ -441,8 +421,7 @@ WebGL2 доступен, а вот fetch к внешнему API и localStorage
 самим WebGL: `premultipliedAlpha: true` в канвасе, `clearColor(0,0,0,0)` и
 маска скруглённой карточки по SDF в `glass.frag`.
 
-**Плагин инжектит `RainmeterAPI` во все фреймы**
-([issue #18](https://github.com/CDNSPTR/WebView2_Rainmeter_Plugin/issues/18)),
+**Плагин добавляет `RainmeterAPI` во все фреймы**,
 и `RainmeterAPI.Bang` умеет запускать процессы. Отсюда правило: никаких
 сторонних скриптов, шрифтов и CDN в странице. Шрифты системные (Segoe UI
 Variable), иконочные глифы — инлайновый SVG, погода — свой код. Секретов

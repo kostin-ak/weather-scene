@@ -4,6 +4,8 @@
 
 ## Установка для Rainmeter x64
 
+[Готовый установщик](https://github.com/kostin-ak/weather-scene/releases/latest/download/WeatherScene-Setup.exe) уже включает WeatherVisibility и активирует его по умолчанию. Шаги ниже нужны только для разработки.
+
 При работе через `scripts/link-skin.ps1` установите Visual Studio Build Tools с компонентами C++ x64 и Windows SDK. Выполните из корня проекта в PowerShell.
 
 ```powershell
