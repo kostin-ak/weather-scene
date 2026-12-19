@@ -1,177 +1,60 @@
-﻿#Requires -Version 5.1
-<#
-.SYNOPSIS
-  Готовит каталог для упаковки .rmskin и печатает точные значения для Skin Packager.
-
-.DESCRIPTION
-  ВАЖНО: этот скрипт НЕ создаёт .rmskin, и создать его программно нельзя.
-  Формат — модифицированный ZIP с метаданными целостности; Rainmeter
-  отказывается ставить обычный ZIP, переименованный в .rmskin, и проверяет,
-  что пакет создан именно Skin Packager и не изменялся. Обход этого —
-  подделка подписи установщика, чем мы заниматься не будем.
-
-  Что скрипт делает вместо этого:
-    1. собирает приложение (тесты + vite + UTF-8 BOM);
-    2. раскладывает готовый к упаковке каталог build\WeatherScene\ —
-       ровно тот «root config folder», который нужно указать пакеражу;
-    3. выбрасывает всё лишнее (диагностический _Spike, spike/, settings.inc
-       пользователя, кэш);
-    4. печатает значения полей Skin Packager, чтобы не угадывать их.
-
-  Дальше — вручную: Manage -> «Create .rmskin package...».
-
-.EXAMPLE
-  powershell -ExecutionPolicy Bypass -File scripts\package.ps1
-#>
-[CmdletBinding()]
-param(
-    [string]$Version = '0.1.0',
-    [string]$Author = 'weather-scene',
-    [switch]$SkipTests
-)
-
+#Requires -Version 5.1
 $ErrorActionPreference = 'Stop'
-$repoRoot = Split-Path -Parent $PSScriptRoot
-Set-Location -LiteralPath $repoRoot
-
-$stageRoot = Join-Path $repoRoot 'build'
-$stage = Join-Path $stageRoot 'WeatherScene'
-
-Write-Host '=== weather-scene: подготовка к упаковке ===' -ForegroundColor Cyan
-
-# --- 1. Сборка ------------------------------------------------------------
-$buildArgs = @('-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'build.ps1'))
-if ($SkipTests) { $buildArgs += '-SkipTests' }
-& powershell @buildArgs
-if ($LASTEXITCODE -ne 0) { throw 'build.ps1 завершился с ошибкой' }
-
-$dist = 'skin\@Resources\dist\index.html'
-if (-not (Test-Path -LiteralPath $dist)) { throw "Сборка не дала $dist" }
-
-# --- 2. Чистый staging ---------------------------------------------------
-if (Test-Path -LiteralPath $stageRoot) {
-    Remove-Item -LiteralPath $stageRoot -Recurse -Force
+Set-Location (Split-Path -Parent $PSScriptRoot)
+$version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+if ($version -notmatch '^\d+\.\d+\.\d+$' -or ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version")) {
+    throw 'Release tag must match v<package.json version>'
 }
-New-Item -ItemType Directory -Path $stage -Force | Out-Null
-
-# Копируем всё дерево skin\, затем удаляем то, что не должно попасть к
-# пользователю. Чёрный список здесь уместнее белого: пропустить диагностический
-# файл менее опасно, чем случайно выкинуть нужный ассет, а состав релиза
-# проверяется ниже отдельной валидацией.
-Copy-Item -Path (Join-Path $repoRoot 'skin\*') -Destination $stage -Recurse -Force
-
-# Что выбрасываем и почему:
-#   _Spike.ini          — диагностика плагина, пользователю не нужна и путает
-#   @Resources\spike    — страница-зонд, та же причина
-#   dist\*.map          — source maps раскрывают исходники в DevTools
-#   config\settings.inc — пользовательские настройки; ниже положим из example
-$exclude = @(
-    '_Spike.ini'
-    '@Resources\spike'
-    '@Resources\extensions'
-    '@Resources\config\settings.inc'
-)
-foreach ($rel in $exclude) {
-    $target = Join-Path $stage $rel
-    if (Test-Path -LiteralPath $target) {
-        Remove-Item -LiteralPath $target -Recurse -Force
-    }
+npm.cmd run build
+if ($LASTEXITCODE) { throw 'Web build failed' }
+& "$PSScriptRoot\visibility.ps1"
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$deps = New-Item -ItemType Directory -Force build/deps
+$archive = Join-Path $deps 'WebView2_v1.0.0_x64_x86_dll.zip'
+function Get-Digest($file) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($file))).Replace('-','') }
+    finally { $sha.Dispose() }
 }
-Get-ChildItem -LiteralPath (Join-Path $stage '@Resources\dist') -Recurse -Filter '*.map' -Force -ErrorAction SilentlyContinue |
-    Remove-Item -Force
-
-New-Item -ItemType Directory -Path (Join-Path $stage '@Resources\extensions') -Force | Out-Null
-
-# settings.inc в пакет кладём из example: у нового пользователя настройки
-# должны появиться, а у существующего их сохранит опция «Variables files».
-$inc = Join-Path $stage '@Resources\config\settings.inc'
-$incExample = Join-Path $stage '@Resources\config\settings.inc.example'
-if (Test-Path -LiteralPath $incExample) {
-    Copy-Item -LiteralPath $incExample -Destination $inc -Force
+if (!(Test-Path $archive)) {
+    $ProgressPreference = 'SilentlyContinue'
+    Invoke-WebRequest -UseBasicParsing 'https://github.com/NSTechBytes/WebView2/releases/download/v1.0.0/WebView2_v1.0.0_x64_x86_dll.zip' -OutFile $archive
 }
-
-# Каталог кэша обязан существовать: curl -o не создаёт директории, и без неё
-# запрос к OWM упадёт с ошибкой записи.
-$cacheDir = Join-Path $stage '@Resources\cache'
-New-Item -ItemType Directory -Path $cacheDir -Force | Out-Null
-if (-not (Test-Path -LiteralPath (Join-Path $cacheDir '.gitkeep'))) {
-    Set-Content -LiteralPath (Join-Path $cacheDir '.gitkeep') -Value '' -NoNewline
+if ((Get-Digest $archive) -ne 'F1B207EB61CFD3487CAB39BE3B176310AF464104EB9F385357617B4FBF23E80C') {
+    throw "WebView2 hash mismatch. Remove $archive and retry."
 }
-
-# README для пользователя — попадает в корень конфига, виден в Manage.
-if (Test-Path -LiteralPath (Join-Path $repoRoot 'README.md')) {
-    Copy-Item -LiteralPath (Join-Path $repoRoot 'README.md') -Destination (Join-Path $stage 'README.md') -Force
+# Never stage local settings, cache or user extensions.
+$work = (New-Item -ItemType Directory "build/pack-$([Guid]::NewGuid())").FullName
+$stage = "$work\payload"
+$res = "$stage\Skin\@Resources"
+$null = New-Item -ItemType Directory -Force -Path "$stage\Plugins","$res\config","$res\dist\assets"
+$zip = [IO.Compression.ZipFile]::OpenRead($archive)
+try {
+    [IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry('x64\WebView2.dll'), "$stage\Plugins\WebView2.dll")
+} finally { $zip.Dispose() }
+Copy-Item build/native/WeatherVisibility.dll "$stage\Plugins"
+Copy-Item LICENSE,installer/WebView2-LICENSE.txt "$stage\Skin"
+Copy-Item skin/@Resources/extension-files.lua $res
+Copy-Item skin/@Resources/dist/index.html "$res\dist"
+Copy-Item skin/@Resources/dist/assets/*.js,skin/@Resources/dist/assets/*.css "$res\dist\assets"
+$ini = Get-Content skin/WeatherScene.ini -Raw -Encoding UTF8
+if (!$ini.Contains("Version=$version") -or !$ini.Contains('VisibilityMeasure=Calc')) { throw 'Check skin version and visibility defaults' }
+$ini.Replace('VisibilityMeasure=Calc','VisibilityMeasure=Plugin') | Set-Content "$stage\Skin\WeatherScene.ini" -Encoding Unicode -NoNewline
+Get-Content skin/@Resources/config/settings.inc.example -Encoding UTF8 -Raw | Set-Content "$res\config\settings.inc" -Encoding Unicode -NoNewline
+[IO.Compression.ZipFile]::CreateFromDirectory($stage, "$work\payload.zip")
+@"
+using System.Reflection;
+[assembly: AssemblyVersion("$version.0")]
+[assembly: AssemblyProduct("Weather Scene")]
+[assembly: AssemblyTitle("Weather Scene Setup")]
+[assembly: AssemblyCompany("kostin-ak")]
+"@ | Set-Content "$work\version.cs" -Encoding ASCII
+$exe = Join-Path $PWD 'build\WeatherScene-Setup.exe'
+& "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll "/resource:$work\payload.zip,payload.zip" /resource:docs\previews\night.png,preview.png "/out:$exe" "$work\version.cs" installer\*.cs
+if ($LASTEXITCODE) { throw 'Installer build failed' }
+if ((Start-Process -FilePath $exe -ArgumentList '--self-test' -WindowStyle Hidden -Wait -PassThru).ExitCode) { throw 'Installer self-test failed' }
+"$(Get-Digest $exe)  WeatherScene-Setup.exe" | Set-Content "$exe.sha256" -Encoding ascii
+if ((Split-Path $work -Parent) -eq (Resolve-Path build).Path -and (Split-Path $work -Leaf) -match '^pack-[a-f0-9-]{36}$') {
+    Remove-Item -LiteralPath $work -Recurse -Force
 }
-if (Test-Path -LiteralPath (Join-Path $repoRoot 'LICENSE')) {
-    Copy-Item -LiteralPath (Join-Path $repoRoot 'LICENSE') -Destination (Join-Path $stage 'LICENSE') -Force
-}
-
-# --- 3. BOM и валидация --------------------------------------------------
-& node (Join-Path $PSScriptRoot 'ensure-bom.mjs') | Out-Null
-# -File обязателен: Get-ChildItem -Recurse -Include *.ini без него возвращает
-# и каталоги, а ReadAllBytes на каталоге падает с Access denied.
-Get-ChildItem -LiteralPath $stage -Recurse -File |
-    Where-Object { $_.Extension -eq '.ini' -or $_.Extension -eq '.inc' } |
-    ForEach-Object {
-        $bytes = [System.IO.File]::ReadAllBytes($_.FullName)
-        $hasBom = $bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF
-        $nonAscii = @($bytes | Where-Object { $_ -gt 127 }).Count
-        if (-not $hasBom -and $nonAscii -gt 0) {
-            [System.IO.File]::WriteAllBytes($_.FullName, ([byte[]](0xEF, 0xBB, 0xBF)) + $bytes)
-            Write-Host "  + BOM: $($_.Name)"
-        }
-    }
-
-# Финальная проверка: что в staging есть всё необходимое и ничего лишнего.
-$required = @(
-    'WeatherScene.ini',
-    '@Resources\dist\index.html',
-    '@Resources\config\settings.inc',
-    '@Resources\cache\.gitkeep'
-)
-foreach ($rel in $required) {
-    if (-not (Test-Path -LiteralPath (Join-Path $stage $rel))) {
-        throw "В staging отсутствует обязательный файл: $rel"
-    }
-}
-$forbidden = @('_Spike.ini', '@Resources\spike\index.html')
-foreach ($rel in $forbidden) {
-    if (Test-Path -LiteralPath (Join-Path $stage $rel)) {
-        throw "В staging остался файл, который не должен попадать в релиз: $rel"
-    }
-}
-$maps = Get-ChildItem -LiteralPath (Join-Path $stage '@Resources\dist') -Recurse -Filter '*.map' -ErrorAction SilentlyContinue
-if ($maps) { throw "В staging остались source maps: $($maps.Count) файл(ов)" }
-
-$size = (Get-ChildItem -LiteralPath $stage -Recurse -File | Measure-Object -Property Length -Sum).Sum
-Write-Host ''
-Write-Host ('Staging готов: {0}' -f $stage) -ForegroundColor Green
-Write-Host ('Файлов: {0}, объём: {1:N0} КБ' -f (Get-ChildItem -LiteralPath $stage -Recurse -File).Count, ($size / 1KB))
-
-# --- 4. Инструкции для Skin Packager -------------------------------------
-Write-Host ''
-Write-Host '=== Skin Packager: Manage -> «Create .rmskin package...» ===' -ForegroundColor Yellow
-Write-Host ''
-Write-Host 'Шаг 1. Information and Components'
-Write-Host ('  Name:               Weather Scene')
-Write-Host ('  Author:             {0}' -f $Author)
-Write-Host ('  Version:            {0}' -f $Version)
-Write-Host ('  Add skin...:        {0}' -f $stage)
-Write-Host ''
-Write-Host 'Шаг 2. Options'
-Write-Host ('  Save package to:    {0}' -f $stageRoot)
-Write-Host ('  After installation: Load skin -> WeatherScene\WeatherScene.ini')
-Write-Host ('  Rainmeter version:  4.5')
-Write-Host ('  Windows version:    Windows 10 (нужен WebView2 Runtime)')
-Write-Host ''
-Write-Host 'Шаг 3. Advanced'
-Write-Host ('  Variables files:    WeatherScene\@Resources\config\settings.inc')
-Write-Host ('  Merge skins:        НЕ включать (несовместимо с Variables files)')
-Write-Host ('  Header image:       по желанию, .bmp ровно 400x60')
-Write-Host ''
-Write-Host 'Variables files обязательны: без них переустановка сотрёт город,'
-Write-Host 'единицы и ключ OWM пользователя значениями из пакета.'
-Write-Host ''
-# Скобки обязательны: -f — оператор форматирования, а не параметр Write-Host.
-# Без них PowerShell трактует его как -ForegroundColor и падает.
-Write-Host ('Результат: WeatherScene_{0}.rmskin' -f $Version)
+Write-Host "Installer v$version verified: $exe"

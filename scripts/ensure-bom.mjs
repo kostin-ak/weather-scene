@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const TARGET_EXTENSIONS = new Set(['.ps1', '.ini', '.inc', '.example'])
-const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', '.vite'])
+const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', '.vite', 'build'])
 const BOM = Buffer.from([0xef, 0xbb, 0xbf])
 
 async function* walk(dir) {

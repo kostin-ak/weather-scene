@@ -1,0 +1,57 @@
+name: Windows installer
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run check:extensions -- examples docs/examples
+      - run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-visibility-settings.ps1
+      - run: npm run package
+      - name: Install and upgrade in Rainmeter
+        shell: powershell
+        run: ./scripts/check-installed.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WeatherScene-x64
+          path: |
+            build/WeatherScene-Setup.exe
+            build/WeatherScene-Setup.exe.sha256
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: WeatherScene-x64
+      - run: sha256sum -c WeatherScene-Setup.exe.sha256
+      - name: Publish verified installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" WeatherScene-Setup.exe WeatherScene-Setup.exe.sha256 \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "Weather Scene $GITHUB_REF_NAME" \
+            --notes "Windows 10/11 x64. Скачайте WeatherScene-Setup.exe и нажмите «Установить» или «Обновить». Оба плагина входят в комплект. Настройки и расширения сохраняются." --generate-notes
