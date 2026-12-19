@@ -13,6 +13,7 @@
 import common from './shaders/common.glsl?raw'
 import quadVertRaw from './shaders/quad.vert.glsl?raw'
 import skyFrag from './shaders/sky.frag.glsl?raw'
+import latticeFrag from './shaders/lattice.frag.glsl?raw'
 import cloudsFrag from './shaders/clouds.frag.glsl?raw'
 import horizonFrag from './shaders/horizon.frag.glsl?raw'
 import particlesVert from './shaders/particles.vert.glsl?raw'
@@ -42,6 +43,7 @@ function vert(body: string): string {
 export const QUAD_VERT = quadVertRaw
 
 export const SKY_FRAG = frag(skyFrag)
+export const LATTICE_FRAG = frag(latticeFrag)
 export const CLOUDS_FRAG = frag(cloudsFrag)
 export const HORIZON_FRAG = frag(horizonFrag)
 export const PARTICLES_VERT = vert(particlesVert)

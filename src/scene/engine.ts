@@ -1,4 +1,6 @@
 import type { SceneFrame } from '../data/derive.ts'
+import { CloudLattice } from './lattice.ts'
+import { Backdrop } from './backdrop.ts'
 import type { Wind } from './wind.ts'
 import { clamp, clamp01, gustNoise, lerp, srgbToLinear, toLinearRgb, type Rgb } from '../core/math.ts'
 import {
@@ -135,6 +137,7 @@ export class SceneRenderer {
 
   private prog: {
     sky: Program
+    lattice: Program
     clouds: Program
     horizon: Program
     particles: Program
@@ -148,6 +151,8 @@ export class SceneRenderer {
   private tri: FullscreenTri
   private quads: InstancedQuads
 
+  private readonly lattice = new CloudLattice()
+  private readonly backdrop = new Backdrop()
   private sceneFbo: Fbo | null = null
   private dropletFbo: Fbo | null = null
   private bloomA: Fbo | null = null
@@ -222,6 +227,7 @@ export class SceneRenderer {
 
     this.prog = {
       sky: new Program(gl, S.QUAD_VERT, S.SKY_FRAG, 'sky'),
+      lattice: new Program(gl, S.QUAD_VERT, S.LATTICE_FRAG, 'lattice'),
       clouds: new Program(gl, S.QUAD_VERT, S.CLOUDS_FRAG, 'clouds'),
       horizon: new Program(gl, S.QUAD_VERT, S.HORIZON_FRAG, 'horizon'),
       particles: new Program(gl, S.PARTICLES_VERT, S.PARTICLES_FRAG, 'particles'),
@@ -377,6 +383,7 @@ export class SceneRenderer {
     }
     this.allocError = null
 
+    this.backdrop.reset(gl)
     deleteFbo(gl, this.sceneFbo)
     deleteFbo(gl, this.dropletFbo)
     deleteFbo(gl, this.bloomA)
@@ -456,51 +463,88 @@ export class SceneRenderer {
     const swayX = Math.sin(time * 1.7) * swayAmp + gustNoise(time * 1.3, seed + 5) * swayAmp
     const swayY = Math.cos(time * 2.3) * swayAmp * 0.55
 
-    /* ============ 1. Небо ============ */
-    gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFbo.fb)
-    // Нижние 38% закрыты непрозрачной панелью. Запас нужен для размытия и рефракции.
+    // При полном ледоставе и неподвижном небе запекаем два слоя в один атлас.
+    const bottom = Math.floor(this.sceneH * HIDDEN_FRACTION)
+    const cacheLayer = this.backdrop.prepare(gl, sceneFbo, bottom, frame, latitude, seed,
+      TUNING.lightPollution, input.ice, lt.flash)
     gl.enable(gl.SCISSOR_TEST)
-    gl.viewport(0, 0, this.sceneW, this.sceneH)
-    // Озеро непрозрачно. Под ним не нужны небо и три слоя облаков.
-    const skyStart = Math.max(0, Math.floor(this.sceneH * frame.horizonY) - 1)
-    gl.scissor(0, skyStart, this.sceneW, this.sceneH)
     gl.disable(gl.BLEND)
     gl.disable(gl.DEPTH_TEST)
     gl.disable(gl.CULL_FACE)
-
-    const sky = this.prog.sky
-    sky.use(gl)
-    sky.f2(gl, 'uResolution', this.sceneW, this.sceneH)
-    sky.v3arr(gl, 'uSkyTop', skyTop)
-    sky.v3arr(gl, 'uSkyHorizon', skyHorizon)
-    sky.v3arr(gl, 'uSunTint', sunTint)
-    sky.v3arr(gl, 'uHaze', haze)
-    sky.f1(gl, 'uHorizonY', frame.horizonY)
-    sky.f2(gl, 'uSunPos', sun.x, sun.y)
-    sky.f1(gl, 'uSunRadius', SUN_RADIUS)
-    // Интенсивность диска: падает с облачностью и растёт с яркостью солнца.
-    sky.f1(gl, 'uSunIntensity', clamp01(p.sunStrength * 1.4) * (1 - p.fogNorm*.95) * clamp01((p.solarElevation + 1) / 2) * (1 - frame.sunDiffusion * 0.75))
-    sky.f1(gl, 'uHaloStrength', clamp01(p.sunStrength * 0.55) * clamp01((p.solarElevation + 4) / 4) * (1 - frame.sunDiffusion * 0.5))
-    sky.f1(gl, 'uSunDiffusion', frame.sunDiffusion)
-    sky.f2(gl, 'uMoonPos', moon.x, moon.y)
-    sky.f1(gl, 'uMoonRadius', MOON_RADIUS)
-    sky.f1(gl, 'uMoonPhase', p.moonPhase)
-    sky.f1(gl, 'uMoonIllum', p.moonIllum)
-    sky.f1(gl, 'uMoonVisible', moon.onScreen && p.moonElevation > 0 && p.solarElevation < -2 ? 1 : 0)
-    sky.f1(gl, 'uStarVis', frame.starVisibility)
-    sky.f1(gl, 'uTime', time)
-    sky.f1(gl, 'uSeed', seed)
-    sky.f1(gl, 'uLightning', lt.flash)
-    sky.f1(gl, 'uNight', night)
-    sky.f1(gl, 'uCloudTotal', p.cloudTotal)
-    sky.f1(gl, 'uLightPollution', TUNING.lightPollution)
-    drawFullscreenTri(gl, this.tri)
-
-    /* ============ 2-5. Слои с альфа-блендингом ============ */
-    gl.enable(gl.BLEND)
-    // Premultiplied alpha: все проходы выдают vec4(col * a, a).
+    const hasClouds = frame.cloudCoverage.some(c => c > .002)
+    const lattice = this.floatOk && frame.horizonY >= .58 && this.sceneH >= 80 && hasClouds
+      ? this.lattice.update(gl, this.prog.lattice, this.tri, wind, seed * .013, this.sceneW / this.sceneH)
+      : undefined
+    gl.viewport(0, 0, this.sceneW, this.sceneH)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, cacheLayer?.dirty ? cacheLayer.atlas.fb : sceneFbo.fb)
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
 
+    if (!cacheLayer || cacheLayer.dirty) {
+      const skyStart = cacheLayer?.skyStart ?? Math.max(0, Math.floor(this.sceneH * frame.horizonY) - 1)
+      gl.scissor(0, skyStart, this.sceneW, this.sceneH)
+      const sky = this.prog.sky
+      sky.use(gl)
+      sky.f2(gl, 'uResolution', this.sceneW, this.sceneH)
+      sky.v3arr(gl, 'uSkyTop', skyTop)
+      sky.v3arr(gl, 'uSkyHorizon', skyHorizon)
+      sky.v3arr(gl, 'uSunTint', sunTint)
+      sky.v3arr(gl, 'uHaze', haze)
+      sky.f1(gl, 'uHorizonY', frame.horizonY)
+      sky.f2(gl, 'uSunPos', sun.x, sun.y)
+      sky.f1(gl, 'uSunRadius', SUN_RADIUS)
+      // Интенсивность диска: падает с облачностью и растёт с яркостью солнца.
+      sky.f1(gl, 'uSunIntensity', clamp01(p.sunStrength * 1.4) * (1 - p.fogNorm*.95) * clamp01((p.solarElevation + 1) / 2) * (1 - frame.sunDiffusion * 0.75))
+      sky.f1(gl, 'uHaloStrength', clamp01(p.sunStrength * 0.55) * clamp01((p.solarElevation + 4) / 4) * (1 - frame.sunDiffusion * 0.5))
+      sky.f1(gl, 'uSunDiffusion', frame.sunDiffusion)
+      sky.f2(gl, 'uMoonPos', moon.x, moon.y)
+      sky.f1(gl, 'uMoonRadius', MOON_RADIUS)
+      sky.f1(gl, 'uMoonPhase', p.moonPhase)
+      sky.f1(gl, 'uMoonIllum', p.moonIllum)
+      sky.f1(gl, 'uMoonVisible', moon.onScreen && p.moonElevation > 0 && p.solarElevation < -2 ? 1 : 0)
+      sky.f1(gl, 'uStarVis', frame.starVisibility)
+      sky.f1(gl, 'uTime', time)
+      sky.f1(gl, 'uSeed', seed)
+      sky.f1(gl, 'uLightning', lt.flash)
+      sky.f1(gl, 'uNight', night)
+      sky.f1(gl, 'uCloudTotal', p.cloudTotal)
+      sky.f1(gl, 'uLightPollution', TUNING.lightPollution)
+      drawFullscreenTri(gl, this.tri)
+    }
+
+    // Обычный путь: облака позади гор. В атласе рельеф уже содержит
+    // альфа-канал, поэтому композит выполняет сам шейдер облаков.
+    if (!cacheLayer) gl.enable(gl.BLEND)
+    const drawTerrain = () => {
+      const horizon = this.prog.horizon
+      horizon.use(gl)
+      horizon.f2(gl, 'uResolution', this.sceneW, this.sceneH)
+      horizon.v3arr(gl, 'uHaze', haze)
+      horizon.v3arr(gl, 'uAmbient', ambient)
+      horizon.f1(gl, 'uHorizonY', frame.horizonY)
+      horizon.f1(gl, 'uFog', p.fogNorm)
+      horizon.f1(gl, 'uNight', night)
+      horizon.f1(gl, 'uSeed', seed * 0.037 + 11.5)
+      horizon.f1(gl, 'uLightning', lt.flash)
+      horizon.f1(gl, 'uTime', time)
+      horizon.f2(gl, 'uSunPos', sun.x, sun.y)
+      horizon.f1(gl, 'uCloudTotal', p.cloudTotal)
+      horizon.f1(gl, 'uCold', p.coldFactor)
+      horizon.f1(gl, 'uLakeIce', input.ice)
+      horizon.f4(gl, 'uLakeWind', wind.x, wind.depth, wind.dx, wind.dz)
+      horizon.v3arr(gl, 'uSunTint', sunTint)
+      drawFullscreenTri(gl, this.tri)
+    }
+    if (cacheLayer?.dirty) {
+      gl.viewport(0, -bottom, this.sceneW, this.sceneH)
+      gl.scissor(0, 0, this.sceneW, cacheLayer.rows)
+      drawTerrain()
+    }
+
+    if (cacheLayer) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFbo.fb)
+      gl.viewport(0, 0, this.sceneW, this.sceneH)
+      gl.scissor(0, bottom, this.sceneW, this.sceneH)
+    }
     const clouds = this.prog.clouds
     clouds.use(gl)
     clouds.f2(gl, 'uResolution', this.sceneW, this.sceneH)
@@ -523,27 +567,14 @@ export class SceneRenderer {
     clouds.v3arr(gl, 'uBrightness', CLOUD_LIGHT)
     clouds.v3arr(gl, 'uWarp', CLOUD_WARP)
     clouds.f2(gl, 'uShear', wind.x / 25, -wind.depth / 25)
-    if (frame.cloudCoverage.some(c => c > .002)) drawFullscreenTri(gl, this.tri)
+    this.lattice.bind(gl, clouds, lattice, dropletFbo.tex)
+    clouds.tex(gl, 'uBackdrop', cacheLayer?.atlas.tex ?? dropletFbo.tex, 0)
+    clouds.f2(gl, 'uTerrainRange', cacheLayer ? bottom : 0, cacheLayer?.rows ?? 0)
+    if (hasClouds) drawFullscreenTri(gl, this.tri)
+    gl.enable(gl.BLEND)
+    gl.scissor(0, bottom, this.sceneW, this.sceneH)
 
-    gl.scissor(0, Math.floor(this.sceneH * HIDDEN_FRACTION), this.sceneW, this.sceneH)
-    const horizon = this.prog.horizon
-    horizon.use(gl)
-    horizon.f2(gl, 'uResolution', this.sceneW, this.sceneH)
-    horizon.v3arr(gl, 'uHaze', haze)
-    horizon.v3arr(gl, 'uAmbient', ambient)
-    horizon.f1(gl, 'uHorizonY', frame.horizonY)
-    horizon.f1(gl, 'uFog', p.fogNorm)
-    horizon.f1(gl, 'uNight', night)
-    horizon.f1(gl, 'uSeed', seed * 0.037 + 11.5)
-    horizon.f1(gl, 'uLightning', lt.flash)
-    horizon.f1(gl, 'uTime', time)
-    horizon.f2(gl, 'uSunPos', sun.x, sun.y)
-    horizon.f1(gl, 'uCloudTotal', p.cloudTotal)
-    horizon.f1(gl, 'uCold', p.coldFactor)
-    horizon.f1(gl, 'uLakeIce', input.ice)
-    horizon.f4(gl, 'uLakeWind', wind.x, wind.depth, wind.dx, wind.dz)
-    horizon.v3arr(gl, 'uSunTint', sunTint)
-    drawFullscreenTri(gl, this.tri)
+    if (!cacheLayer) drawTerrain()
 
     // Разряд — только когда есть вспышка.
     if (lt.active && lt.boltCount >= 2) {
@@ -903,11 +934,13 @@ export class SceneRenderer {
 
   dispose(): void {
     const gl = this.gl
+    this.backdrop.reset(gl)
     deleteFbo(gl, this.sceneFbo)
     deleteFbo(gl, this.dropletFbo)
     deleteFbo(gl, this.bloomA)
     deleteFbo(gl, this.bloomB)
     this.sceneFbo = this.dropletFbo = this.bloomA = this.bloomB = null
+    this.lattice.dispose(gl)
     for (const p of Object.values(this.prog)) p.dispose(gl)
   }
 }

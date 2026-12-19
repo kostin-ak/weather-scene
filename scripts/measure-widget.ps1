@@ -1,9 +1,15 @@
 param([string]$OutFile = "$env:TEMP\weather-scene.csv", [int]$Seconds = 10,
+  [switch]$ProfileBlizzard,
   [switch]$CompareDrips,
   [switch]$CompareNature,
   [switch]$WindSuite,
   [string[]]$Scenes = @('clear-noon-summer','frost-clear-night','heavy-rain-windy','blizzard','fog-valley'))
 if (($CompareNature -and $CompareDrips) -or ($WindSuite -and ($CompareDrips -or $CompareNature))) { throw 'Choose only one effect' }
+if ($ProfileBlizzard) {
+  if ($CompareDrips -or $CompareNature -or $WindSuite) { throw 'Choose only one effect' }
+  $Scenes = @('blizzard')
+  $null = Get-Command nvidia-smi
+}
 if ($WindSuite) { $Scenes = @('spring-orchard','autumn-leaves','heavy-rain-windy','blizzard') }
 if ($CompareNature) { $Scenes = @('spring-orchard','autumn-leaves','after-rain','migrating-birds') }
 if ($CompareDrips) { $Scenes = @('wet-snow-zero','wet-snow-zero') }
@@ -48,7 +54,7 @@ try {
   foreach ($scene in $Scenes) {
     Invoke-WidgetScript "window.dispatchEvent(new CustomEvent('weatherpreview',{detail:'$scene'}))"
     Start-Sleep -Milliseconds 2100
-    $modes = if ($WindSuite) { @(1,1) } else { @(($i%2),(1-($i%2))) }
+    $modes = if ($ProfileBlizzard) { @(1) } elseif ($WindSuite) { @(1,1) } else { @(($i%2),(1-($i%2))) }
     foreach ($on in $modes) {
       $display = if ($on) { 'block' } else { 'none' }
       $selector = if ($CompareDrips) { '.thaw' } else { '.light-map' }
@@ -64,7 +70,31 @@ try {
       $clock = [Diagnostics.Stopwatch]::StartNew()
       $cpu = Get-WidgetCpu
       $gpu = Get-WidgetGpu
-      Start-Sleep -Seconds $Seconds
+      if ($ProfileBlizzard) {
+        $clocks = [Collections.Generic.List[int]]::new()
+        $lastGpu = $gpu
+        $lastCpu = $cpu
+        $lastTime = 0
+        while ($clock.Elapsed.TotalSeconds -lt $Seconds) {
+          $mhz = [int](nvidia-smi --query-gpu=clocks.gr --format=csv,noheader,nounits -i 0)
+          $clocks.Add($mhz)
+          Start-Sleep -Milliseconds 450
+          $currentGpu = Get-WidgetGpu
+          $currentCpu = Get-WidgetCpu
+          $now = $clock.Elapsed.TotalSeconds
+          [pscustomobject]@{
+            MHz=$mhz
+            GPU3D=[math]::Round(($currentGpu-$lastGpu)*100/($now-$lastTime),3)
+            CPU=[math]::Round(($currentCpu-$lastCpu)*100/($now-$lastTime)/[Environment]::ProcessorCount,3)
+            Seconds=[math]::Round($now-$lastTime,4)
+          } | Export-Csv -LiteralPath "$OutFile.samples.csv" -Append -NoTypeInformation
+          $lastTime=$now
+          $lastGpu=$currentGpu
+          $lastCpu=$currentCpu
+        }
+      } else {
+        Start-Sleep -Seconds $Seconds
+      }
       $cpu = (Get-WidgetCpu) - $cpu
       $gpu = (Get-WidgetGpu) - $gpu
       $elapsed = $clock.Elapsed.TotalSeconds
@@ -86,7 +116,10 @@ try {
         $result.Light=1
         $result | Add-Member -NotePropertyName Drips -NotePropertyValue $on
       }
-      $theme = if ($CompareNature -or $WindSuite) { '(plain|newyear)' } else { 'newyear' }
+      if ($ProfileBlizzard) {
+        $result | Add-Member -NotePropertyName MeanMHz -NotePropertyValue ([math]::Round(($clocks | Measure-Object -Average).Average))
+      }
+      $theme = if ($CompareNature -or $WindSuite -or $ProfileBlizzard) { '(plain|newyear)' } else { 'newyear' }
       if (!($tail -match "$display-map-$theme")) { throw 'Select the New Year theme and enable Rainmeter logging before running this test.' }
       $result | Export-Csv -LiteralPath $OutFile -Append -NoTypeInformation
       Write-Host ($result | ConvertTo-Json -Compress)

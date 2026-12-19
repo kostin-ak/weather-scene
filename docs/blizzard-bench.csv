@@ -1,0 +1,5 @@
+Version,Run,Scene,Light,Seconds,CPU,Core,GPU3D,FPS,FrameMs,Quality,Particles,WMO,MeanMHz
+baseline,1,blizzard,1,24.15,0.434,10.42,2.358,30,33.3,0,900,75,958
+cached,2,blizzard,1,24.42,0.573,13.76,2.478,30,33.3,0,900,75,806
+baseline,3,blizzard,1,24.32,0.364,8.74,2.914,30,33.3,0,900,75,726
+cached,4,blizzard,1,24.39,0.422,10.12,2.32,30,33.3,0,900,75,835

@@ -7,7 +7,7 @@
  * абстракция только спрятала бы то, что важно отлаживать.
  */
 
-export type TextureFormat = 'rgba8' | 'rgba16f'
+export type TextureFormat = 'rgba8' | 'rgba16f' | 'rgba32f'
 
 export interface GlError extends Error {
   readonly log: string
@@ -176,6 +176,7 @@ function internalFormatFor(gl: WebGL2RenderingContext, format: TextureFormat, fl
   internal: number
   type: number
 } {
+  if (format === 'rgba32f' && floatOk) return { internal: gl.RGBA32F, type: gl.FLOAT }
   if (format === 'rgba16f' && floatOk) {
     return { internal: gl.RGBA16F, type: gl.HALF_FLOAT }
   }

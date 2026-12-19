@@ -24,6 +24,45 @@ uniform float uNight;       // 0 день, 1 ночь
 uniform float uLightning;   // 0..1 мгновенная вспышка
 uniform float uFog;
 uniform vec2 uShear;
+uniform sampler2D uBackdrop;
+uniform vec2 uTerrainRange;
+
+uniform sampler2D uLattice;
+uniform float uUseLattice;
+uniform vec2 uOrigins[12];
+
+float cell(vec2 p, int tile) {
+  vec2 index = floor(p) - uOrigins[tile];
+
+  vec4 v = texelFetch(uLattice, ivec2(index) + ivec2(0, tile*96), 0);
+  vec2 f = fract(p);
+  vec2 u = f*f*(3.-2.*f);
+  return mix(mix(v.x,v.y,u.x),mix(v.z,v.w,u.x),u.y);
+}
+
+const mat2 turn = mat2(.8,.6,-.6,.8);
+float lowPair(vec2 p, int tile) {
+  return .5 * cell(p,tile) + .25 * cell(turn * p * 2.03, tile+1);
+}
+
+float density(vec2 p, int octaves, int i) {
+  if (uUseLattice < .5) return fbmWarp(p, octaves, uWarp[i], .42);
+  int tile = i * 4;
+  vec2 w = vec2(lowPair(p*.42+vec2(0.,3.7),tile), lowPair(p*.42+vec2(5.2,1.3),tile)) / .75;
+  p += (w-.5) * uWarp[i];
+  float sum = lowPair(p, tile+2);
+  float norm = .75;
+  p = turn * p * 2.03;
+  float amp = .125;
+  for (int j=2; j<5; j++) {
+    if (j >= octaves) break;
+    p = turn * p * 2.03;
+    sum += amp * vnoise(p);
+    norm += amp;
+    amp *= .5;
+  }
+  return sum / norm;
+}
 
 vec4 layer(int i) {
   if (uCoverage[i] <= 0.002) {
@@ -46,7 +85,7 @@ vec4 layer(int i) {
   vec2 offset = vec2(uCloudX[i], uCloudY[i]) + uShear * (1. - float(i)*.3) * h * .6;
   p -= offset * vec2(aspect, 1.);
 
-  float n = fbmWarp(p + uSeed, int(uOctaves), uWarp[i], 0.42);
+  float n = density(p + uSeed, int(uOctaves), i);
 
   // Порог покрытия. Ширина окна smoothstep подобрана вручную: узкое окно
   // даёт жёсткие «вырезанные» края, широкое — бесформенную серую пелену.
@@ -65,7 +104,7 @@ vec4 layer(int i) {
   // Освещающий сэмпл берётся тем дальше, чем ниже солнце: на закате
   // подсветка идёт сбоку и «вытягивается».
   float lightStep = mix(0.30, 0.75, 1.0 - clamp(uSunPos.y * 1.6, 0.0, 1.0));
-  float nLit = fbmWarp(p + uSeed + sunDir * lightStep, max(int(uOctaves) - 2, 2), uWarp[i], 0.42);
+  float nLit = density(p + uSeed + sunDir * lightStep, max(int(uOctaves) - 2, 2), i);
   float light = clamp((n - nLit) * 2.6 + 0.52, 0.0, 1.0);
 
   // Тень облака — не чёрная, а цвет неба (рассеянный свет).
@@ -93,8 +132,22 @@ vec4 layer(int i) {
 }
 
 void main() {
+  ivec2 pixel = ivec2(gl_FragCoord.xy);
+  int row = pixel.y - int(uTerrainRange.x);
+  vec4 terrain = vec4(0.);
+  if (row >= 0 && row < int(uTerrainRange.y)) {
+    terrain = texelFetch(uBackdrop, ivec2(pixel.x, row), 0);
+    // За непрозрачным льдом и склонами не вычисляем ни одной октавы.
+    if (terrain.a >= 1.) { outColor = terrain; return; }
+  }
   vec4 cloud = layer(2);
   if (cloud.a < 1.) cloud += (1. - cloud.a) * layer(1);
   if (cloud.a < 1.) cloud += (1. - cloud.a) * layer(0);
-  outColor = cloud;
+  if (uTerrainRange.y > 0.) {
+    vec3 sky = texelFetch(uBackdrop, pixel, 0).rgb;
+    vec3 air = cloud.rgb + (1. - cloud.a) * sky;
+    outColor = vec4(terrain.rgb + (1. - terrain.a) * air, 1.);
+  } else {
+    outColor = cloud;
+  }
 }
