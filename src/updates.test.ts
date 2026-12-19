@@ -27,7 +27,7 @@ function host() {
   const store = new Map<string, string>()
   const Bang = vi.fn()
   const check = vi.fn(async () => Response.json(release))
-  vi.stubGlobal('window', { RainmeterAPI: { Bang, ReadString: () => '1' } })
+  vi.stubGlobal('window', { RainmeterAPI: { Bang, ReadString: () => '1', ReplaceVariables: () => 'C:/Weather Scene/WeatherUpdate.exe' } })
   vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k), setItem: (k: string, v: string) => store.set(k, v) })
   vi.stubGlobal('fetch', check)
   return { check, Bang }
@@ -50,7 +50,7 @@ test('automatic discovery survives reload, never installs without a click', asyn
   expect(Bang).not.toHaveBeenCalled()
   await expect(launchUpdate('1.2.3"]')).rejects.toThrow()
   await Promise.all([next.install(), next.install()])
-  expect(Bang.mock.calls).toEqual([['["#@#WeatherUpdate.exe" "5.12.0"]']])
+  expect(Bang.mock.calls).toEqual([['["C:/Weather Scene/WeatherUpdate.exe" "5.12.0"]']])
 })
 
 test('one check per day, manual retry recovers after network failure', async () => {

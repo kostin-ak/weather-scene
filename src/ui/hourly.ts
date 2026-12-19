@@ -1,3 +1,4 @@
+import { t, translate } from '../i18n.ts'
 import type { HourlyPoint, WeatherSnapshot } from '../data/types.ts'
 import { fmtClock, fmtDateShort, fmtTemp } from '../data/units.ts'
 import { weatherGlyph } from './glyphs.ts'
@@ -25,16 +26,16 @@ export function buildHourlyView(snapshot: WeatherSnapshot, now: number): HourlyV
   const future = first < 0 ? [] : snapshot.hourly.slice(first, first + 23)
   return [snapshot, ...future].map((point, index) => {
     const isNow = index === 0
-    const t = 't' in point ? point.t : now
-    const clock = fmtClock(t, snapshot.tzOffsetSec)
-    const localDate = new Date((t + snapshot.tzOffsetSec) * 1000).toISOString().slice(0, 10)
+    const timestamp = 't' in point ? point.t : now
+    const clock = fmtClock(timestamp, snapshot.tzOffsetSec)
+    const localDate = new Date((timestamp + snapshot.tzOffsetSec) * 1000).toISOString().slice(0, 10)
     return {
-      key: isNow ? 'now' : String(t),
-      title: isNow ? `Сейчас · ${clock}` : `${fmtDateShort(localDate)} · ${clock}`,
+      key: isNow ? 'now' : String(timestamp),
+      title: isNow ? `${t('Now', 'Сейчас')} · ${clock}` : `${fmtDateShort(localDate)} · ${clock}`,
       point,
-      hourLabel: isNow ? 'Сейчас' : clock,
+      hourLabel: isNow ? t('Now', 'Сейчас') : clock,
       tempLabel: fmtTemp(point.tempC).replace(/^\+/, '') + '°',
-      glyph: weatherGlyph(point.code, isNow ? snapshot.isDay : isDaylight(t, snapshot)),
+      glyph: weatherGlyph(point.code, isNow ? snapshot.isDay : isDaylight(timestamp, snapshot)),
       precipProb: point.precipProb,
       isNow,
       description: wmo(point.code).long,
@@ -68,7 +69,7 @@ export function renderHourly(container: HTMLElement, view: HourlyView[]): void {
     const v = view[i]!
     cell.classList.toggle('is-now', v.isNow)
     cell.dataset.period = v.key
-    cell.title = `${v.description}, осадки ${Math.round(v.precipProb * 100)}%`
+    cell.title = `${translate(v.description)}, ${t('precipitation', 'осадки')} ${Math.round(v.precipProb * 100)}%`
     cell.setAttribute('aria-label', `${v.title}, ${v.tempLabel}, ${cell.title}`)
     setText(cell, '.w-hour-t', v.hourLabel)
     setGlyph(cell, '.w-hour-glyph', v.glyph)

@@ -48,7 +48,7 @@ describe('прогноз и погода', () => {
       .slice(0, 3)
       .map((point, i) => ({ ...point, t: now - 3300 + i * 3600 }))
     const view = buildHourlyView(snapshot, now)
-    expect(view.map((h) => h.hourLabel)).toEqual(['Сейчас', '00:00', '01:00'])
+    expect(view.map((h) => h.hourLabel)).toEqual(['Now', '00:00', '01:00'])
     expect(view[1]!.glyph).toBe(weatherGlyph(snapshot.hourly[1]!.code, false))
     expect(buildHourlyView(snapshot, now + 7200)).toHaveLength(1)
   })

@@ -67,38 +67,38 @@ public static class Prerequisites
 
     static void CheckRainmeter(string path)
     {
-        if (path == null) throw new InvalidOperationException("Rainmeter не найден. Установите Rainmeter 5 x64 и повторите попытку.");
+        if (path == null) throw new InvalidOperationException(Ui.T("Rainmeter was not found. Install Rainmeter 5 x64 and try again.", "Rainmeter не найден. Установите Rainmeter 5 x64 и повторите попытку."));
         using (BinaryReader reader = new BinaryReader(File.OpenRead(path)))
         {
             reader.BaseStream.Position = 0x3c;
             reader.BaseStream.Position = reader.ReadUInt32();
             if (reader.ReadUInt32() != 0x4550 || reader.ReadUInt16() != 0x8664)
-                throw new InvalidOperationException("Для плагинов требуется Rainmeter x64. Установите версию x64 и повторите попытку.");
+                throw new InvalidOperationException(Ui.T("The plugins require Rainmeter x64. Install the x64 version and try again.", "Для плагинов требуется Rainmeter x64. Установите версию x64 и повторите попытку."));
         }
     }
 
     public static string Ensure(Action<string, int> report)
     {
-        report("Проверяем Rainmeter…", 5);
+        report(Ui.T("Checking Rainmeter…", "Проверяем Rainmeter…"), 5);
         string path = FindRainmeter();
         if (path == null)
         {
-            report("Загружаем Rainmeter 5 x64…", 10);
+            report(Ui.T("Downloading Rainmeter 5 x64…", "Загружаем Rainmeter 5 x64…"), 10);
             Install(RainUrl, "Rainmeter-5.0.exe", "/S /PORTABLE=0 /AUTOSTARTUP=1 /RESTART=0",
-                VerifyRainmeter, () => report("Устанавливаем Rainmeter. Подтвердите запрос Windows.", 18));
+                VerifyRainmeter, () => report(Ui.T("Installing Rainmeter. Approve the Windows prompt to continue.", "Устанавливаем Rainmeter. Подтвердите запрос Windows."), 18));
             path = FindRainmeter();
         }
         CheckRainmeter(path);
-        report("Проверяем Microsoft Edge WebView2 Runtime…", 25);
+        report(Ui.T("Checking Microsoft Edge WebView2 Runtime…", "Проверяем Microsoft Edge WebView2 Runtime…"), 25);
         if (!HasRuntime())
         {
-            report("Загружаем WebView2 с сайта Microsoft…", 30);
+            report(Ui.T("Downloading WebView2 from Microsoft…", "Загружаем WebView2 с сайта Microsoft…"), 30);
             Install(EdgeUrl, "MicrosoftEdgeWebview2Setup.exe", "/silent /install",
-                VerifyMicrosoft, () => report("Устанавливаем WebView2. Это может занять несколько минут.", 36));
+                VerifyMicrosoft, () => report(Ui.T("Installing WebView2. This may take a few minutes.", "Устанавливаем WebView2. Это может занять несколько минут."), 36));
             if (!HasRuntime())
-                throw new InvalidOperationException("WebView2 Runtime не найден. Установите его с сайта Microsoft и повторите попытку.");
+                throw new InvalidOperationException(Ui.T("WebView2 Runtime was not found. Install it from Microsoft and try again.", "WebView2 Runtime не найден. Установите его с сайта Microsoft и повторите попытку."));
         }
-        report("Компоненты готовы.", 45);
+        report(Ui.T("Components ready.", "Компоненты готовы."), 45);
         return path;
     }
 
@@ -128,13 +128,13 @@ public static class Prerequisites
                 {
                     process.WaitForExit();
                     if (process.ExitCode != 0)
-                        throw new InvalidOperationException(name + " завершился с кодом " + process.ExitCode + ". Повторите установку.");
+                        throw new InvalidOperationException(name + Ui.T(" exited with code ", " завершился с кодом ") + process.ExitCode + Ui.T(". Please try again.", ". Повторите установку."));
                 }
             }
         }
         catch (WebException ex)
         {
-            throw new InvalidOperationException("Не удалось загрузить " + name + ". Проверьте подключение к интернету и повторите попытку.", ex);
+            throw new InvalidOperationException(Ui.T("Could not download ", "Не удалось загрузить ") + name + Ui.T(". Check your internet connection and try again.", ". Проверьте подключение к интернету и повторите попытку."), ex);
         }
         finally
         {
@@ -150,7 +150,7 @@ public static class Prerequisites
         using (FileStream file = File.OpenRead(path))
             if (!String.Equals(BitConverter.ToString(hash.ComputeHash(file)).Replace("-", ""),
                 RainDigest, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("Контрольная сумма Rainmeter не совпала. Установка остановлена.");
+                throw new InvalidDataException(Ui.T("The Rainmeter checksum did not match. Setup has stopped.", "Контрольная сумма Rainmeter не совпала. Установка остановлена."));
     }
 
     // WINTRUST_ACTION_GENERIC_VERIFY_V2 validates the Authenticode signature over the file.
@@ -191,10 +191,10 @@ public static class Prerequisites
         {
             Marshal.StructureToPtr(file, data.File, false);
             if (WinVerifyTrust(new IntPtr(-1), ref action, ref data) != 0)
-                throw new InvalidDataException("Windows не подтвердила подпись установщика WebView2.");
+                throw new InvalidDataException(Ui.T("Windows could not verify the WebView2 installer signature.", "Windows не подтвердила подпись установщика WebView2."));
             using (var signer = new X509Certificate2(X509Certificate.CreateFromSignedFile(path)))
                 if (signer.GetNameInfo(X509NameType.SimpleName, false) != "Microsoft Corporation")
-                    throw new InvalidDataException("Установщик WebView2 подписан другим издателем.");
+                    throw new InvalidDataException(Ui.T("The WebView2 installer was signed by a different publisher.", "Установщик WebView2 подписан другим издателем."));
         }
         finally
         {

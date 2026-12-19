@@ -1,3 +1,4 @@
+import { translate } from '../i18n.ts'
 /**
  * WMO weather interpretation codes — стандартная таксономия, которую
  * возвращает Open-Meteo в поле `weather_code`.
@@ -63,6 +64,11 @@ const UNKNOWN: WmoInfo = {
   fog: false,
   snow: false,
   freezing: false,
+}
+
+for (const entry of [...Object.values(TABLE), UNKNOWN]) {
+  entry.short = translate(entry.short)
+  entry.long = translate(entry.long)
 }
 
 export function wmo(code: number): WmoInfo {

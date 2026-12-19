@@ -279,3 +279,24 @@
   cursor: pointer;
 }
 .sp-expand:hover { text-decoration: underline; }
+
+.sp-language {
+  margin-left: auto;
+  margin-right: 6px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--sp-muted);
+  font-size: 12px;
+}
+.sp-language select {
+  color: #f2f7ff;
+  background: #172d48;
+  font-weight: 600;
+}
+@media (max-width: 340px) {
+  .sp-language span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}

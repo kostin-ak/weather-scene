@@ -16,7 +16,7 @@ describe('hourly details', () => {
     snapshot.hourly = [point]
 
     const [current, next] = buildHourlyView(snapshot, now)
-    expect(current).toMatchObject({ key: 'now', title: 'Сейчас · 23:45', point: snapshot })
+    expect(current).toMatchObject({ key: 'now', title: 'Now · 23:45', point: snapshot })
     expect(next).toMatchObject({ key: String(point.t), hourLabel: '00:30', point })
     expect(next?.title).toContain('00:30')
     expect(buildHourlyView(snapshot, now + 60)[1]?.key).toBe(next?.key)

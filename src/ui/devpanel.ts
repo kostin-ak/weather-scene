@@ -1,3 +1,4 @@
+import { t, translate } from '../i18n.ts'
 import type { SceneParams } from '../data/types.ts'
 import type { SceneFrame } from '../data/derive.ts'
 import type { Tuning } from '../scene/tuning.ts'
@@ -314,13 +315,13 @@ export class DevPanel {
       <div class="dp-head">
         <span>Dev</span>
         <span class="dp-spacer"></span>
-        <button class="dp-btn" data-act="settings">настройки</button>
+        <button class="dp-btn" data-act="settings">${t('settings', 'настройки')}</button>
         <button class="dp-btn" data-act="close">✕</button>
       </div>
       <div class="dp-tabs">
-        <button class="dp-tab is-active" data-tab="params">параметры</button>
-        <button class="dp-tab" data-tab="derived">кадр</button>
-        <button class="dp-tab" data-tab="tuning">рендер</button>
+        <button class="dp-tab is-active" data-tab="params">${t('controls', 'параметры')}</button>
+        <button class="dp-tab" data-tab="derived">${t('frame', 'кадр')}</button>
+        <button class="dp-tab" data-tab="tuning">${t('render', 'рендер')}</button>
       </div>
       <div class="dp-body"></div>
       <div class="dp-stats"></div>
@@ -380,12 +381,12 @@ export class DevPanel {
     sel.className = 'dp-select'
     const placeholder = document.createElement('option')
     placeholder.value = ''
-    placeholder.textContent = '— данные из провайдера —'
+    placeholder.textContent = t('Provider data', '— данные из провайдера —')
     sel.appendChild(placeholder)
     for (const s of scenarios) {
       const o = document.createElement('option')
       o.value = s.id
-      o.textContent = s.label ?? s.id
+      o.textContent = translate(s.label ?? s.id)
       sel.appendChild(o)
     }
     sel.value = this.state.scenario
@@ -398,7 +399,7 @@ export class DevPanel {
 
     const btns = document.createElement('div')
     btns.className = 'dp-buttons'
-    btns.appendChild(this.button('время', () => {
+    btns.appendChild(this.button(t('time', 'время'), () => {
       this.state.frozen = !this.state.frozen
       this.hooks.onToggleFree()
       this.markButtonState(btns)
@@ -410,8 +411,8 @@ export class DevPanel {
       this.markButtonState(btns)
       this.syncUrl()
     }, this.state.autoCycle))
-    btns.appendChild(this.button('молния', () => this.hooks.onForceLightning(), false))
-    btns.appendChild(this.button('сброс', () => {
+    btns.appendChild(this.button(t('lightning', 'молния'), () => this.hooks.onForceLightning(), false))
+    btns.appendChild(this.button(t('reset', 'сброс'), () => {
       this.hooks.onReset()
       this.build()
     }, false))
@@ -452,14 +453,14 @@ export class DevPanel {
     const title = document.createElement('div')
     title.className = 'dp-title'
     title.textContent =
-      prefix === 'p' ? 'Параметры сцены' : prefix === 'd' ? 'Производные кадра' : 'Настройки рендера'
+      prefix === 'p' ? t('Scene parameters', 'Параметры сцены') : prefix === 'd' ? t('Frame values', 'Производные кадра') : t('Rendering', 'Настройки рендера')
     this.body.appendChild(title)
 
     for (const d of defs) {
       const row = document.createElement('div')
       row.className = 'dp-row'
       row.innerHTML =
-        `<label for="dp-${prefix}-${d.key}">${d.label}</label>` +
+        `<label for="dp-${prefix}-${d.key}">${t(d.key.replace(/([A-Z])/g, ' $1').toLowerCase(), d.label)}</label>` +
         `<input type="range" id="dp-${prefix}-${d.key}" min="${d.min}" max="${d.max}" step="${d.step}">` +
         `<output></output>`
       this.body.appendChild(row)
@@ -521,11 +522,11 @@ export class DevPanel {
     if (this.statsEl.childElementCount === 0) {
       this.statsEl.innerHTML =
         '<span>fps <b class="s-fps"></b></span>' +
-        '<span>кадр <b class="s-ms"></b> мс</span>' +
-        '<span>качество <b class="s-q"></b></span>' +
-        '<span>масштаб <b class="s-scale"></b></span>' +
-        '<span>частиц <b class="s-p"></b></span>' +
-        '<span>октав <b class="s-o"></b></span>' +
+        t('<span>frame <b class="s-ms"></b> ms</span>', '<span>кадр <b class="s-ms"></b> мс</span>') +
+        t('<span>quality <b class="s-q"></b></span>', '<span>качество <b class="s-q"></b></span>') +
+        t('<span>scale <b class="s-scale"></b></span>', '<span>масштаб <b class="s-scale"></b></span>') +
+        t('<span>particles <b class="s-p"></b></span>', '<span>частиц <b class="s-p"></b></span>') +
+        t('<span>octaves <b class="s-o"></b></span>', '<span>октав <b class="s-o"></b></span>') +
         '<span class="s-r" style="grid-column:1/-1"></span>'
     }
     set(this.statsEl, '.s-fps', String(stats.fps))

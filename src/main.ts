@@ -1,3 +1,4 @@
+import { t, translate } from './i18n.ts'
 import './ui/styles.css'
 import { readExtensionFiles } from './platform/extensions.ts'
 import { registerExtension } from './ui/custom.ts'
@@ -316,8 +317,9 @@ async function main(): Promise<void> {
   })
   window.__wsShowHelp = () => {
     showToast(
+      t('Ctrl+Shift+←/→ Weather · Ctrl+Shift+↑/↓ Time · Ctrl+Shift+0 Live · Ctrl+Shift+W Tools',
       'Ctrl+Shift+←/→ — сменить погоду · Ctrl+Shift+↑/↓ — сдвинуть время · ' +
-        'Ctrl+Shift+0 — живые данные · Ctrl+Shift+W — панель',
+        'Ctrl+Shift+0 — живые данные · Ctrl+Shift+W — панель'),
     )
   }
 
@@ -477,7 +479,7 @@ function stepScenario(state: App, delta: number): void {
   const id = ids[next]!
 
   selectScenario(state, id)
-  showToast(`Сценарий: ${scenarioLabel(id)}`)
+  showToast(`${t('Scene', 'Сценарий')}: ${translate(scenarioLabel(id))}`)
 }
 
 function shiftFrozenTime(state: App, hours: number): void {
@@ -491,7 +493,7 @@ function shiftFrozenTime(state: App, hours: number): void {
   const d = new Date((state.devState.frozenTime + (state.snapshot?.tzOffsetSec ?? 0)) * 1000)
   const hh = String(d.getUTCHours()).padStart(2, '0')
   const mm = String(d.getUTCMinutes()).padStart(2, '0')
-  showToast(`Время сдвинуто: ${hh}:${mm} (шаг ${hours > 0 ? '+' : ''}${String(hours)} ч)`)
+  showToast(`${t('Time shift', 'Время сдвинуто')}: ${hh}:${mm} (${t('step', 'шаг')} ${hours > 0 ? '+' : ''}${String(hours)} ${t('h', 'ч')})`)
   state.adapter.log(`frozen time shifted to ${d.toISOString()}`, 'debug')
 }
 
@@ -500,7 +502,7 @@ function backToLive(state: App): void {
   state.devState.frozenTime = 0
   state.devState.ignoreScenarioOverrides = false
   useConfiguredSource(state)
-  showToast(`Источник: ${state.settings.dataSource}`)
+  showToast(`${t('Source', 'Источник')}: ${state.settings.dataSource}`)
 }
 
 function useConfiguredSource(state: App): void {
@@ -578,7 +580,7 @@ function createPoller(state: App): WeatherPoller {
   return new WeatherPoller({
     intervalMinutes: () => state.settings.pollMinutes,
     onStart: () => {
-      if (!state.snapshot) state.widget.showStatus('Загружаем погоду…', false)
+      if (!state.snapshot) state.widget.showStatus(t('Loading weather…', 'Загружаем погоду…'), false)
     },
     onSnapshot: (snapshot) => {
       state.frame = null
@@ -602,7 +604,7 @@ function createPoller(state: App): WeatherPoller {
       state.stale = state.snapshot !== null
       if (state.snapshot && !state.snapshot.stale) state.snapshot = { ...state.snapshot, stale: true }
       state.lastUiUpdate = -Infinity
-      if (!state.snapshot) state.widget.showStatus('Не удалось загрузить погоду', true)
+      if (!state.snapshot) state.widget.showStatus(t('Could not load weather', 'Не удалось загрузить погоду'), true)
       state.adapter.log(`weather fetch failed: ${state.error}`, 'error')
     },
   })

@@ -1,3 +1,4 @@
+import { language, t } from '../i18n.ts'
 /**
  * Форматирование значений в выбранных единицах.
  *
@@ -27,7 +28,7 @@ export function fmtPressure(hpa: number, unit: PressureUnit): string {
 }
 
 export function pressureUnitLabel(unit: PressureUnit): string {
-  return unit === 'hPa' ? 'гПа' : 'мм рт. ст.'
+  return unit === 'hPa' ? t('hPa', 'гПа') : t('mmHg', 'мм рт. ст.')
 }
 
 /**
@@ -41,7 +42,7 @@ export function fmtWind(ms: number, unit: WindUnit): string {
 }
 
 export function windUnitLabel(unit: WindUnit): string {
-  return unit === 'ms' ? 'м/с' : unit === 'kmh' ? 'км/ч' : 'mph'
+  return unit === 'ms' ? t('m/s', 'м/с') : unit === 'kmh' ? t('km/h', 'км/ч') : 'mph'
 }
 
 /**
@@ -50,10 +51,10 @@ export function windUnitLabel(unit: WindUnit): string {
  */
 export function fmtVisibility(meters: number): string {
   if (!Number.isFinite(meters) || meters < 0) return '—'
-  if (meters < 1000) return `${Math.round(meters / 10) * 10} м`
+  if (meters < 1000) return `${Math.round(meters / 10) * 10} ${t('m', 'м')}`
   const km = meters / 1000
-  if (km < 10) return `${km.toFixed(1)} км`
-  return `${Math.round(km)} км`
+  if (km < 10) return `${km.toFixed(1)} ${t('km', 'км')}`
+  return `${Math.round(km)} ${t('km', 'км')}`
 }
 
 export function fmtHumidity(h01: number): string {
@@ -67,11 +68,11 @@ export function fmtUv(uv: number): string {
 
 /** Качественная оценка UV — важнее числа, потому что число неинтерпретируемо. */
 export function uvLabel(uv: number): string {
-  if (uv < 3) return 'низкий'
-  if (uv < 6) return 'умеренный'
-  if (uv < 8) return 'высокий'
-  if (uv < 11) return 'очень высокий'
-  return 'экстремальный'
+  if (uv < 3) return t('low', 'низкий')
+  if (uv < 6) return t('moderate', 'умеренный')
+  if (uv < 8) return t('high', 'высокий')
+  if (uv < 11) return t('very high', 'очень высокий')
+  return t('extreme', 'экстремальный')
 }
 
 /**
@@ -87,10 +88,10 @@ export function precipLabel(mmPerHour: number, snowMix: number): string {
   const moderate = snow ? mmPerHour > 1.2 : mmPerHour > 2.5
   const light = snow ? mmPerHour > 0.35 : mmPerHour > 0.6
 
-  if (heavy) return snow ? 'сильный снег' : 'ливень'
-  if (moderate) return snow ? 'снег' : 'дождь'
-  if (light) return snow ? 'слабый снег' : 'небольшой дождь'
-  return snow ? 'снежная крупа' : 'морось'
+  if (heavy) return snow ? t('heavy snow', 'сильный снег') : t('downpour', 'ливень')
+  if (moderate) return snow ? t('snow', 'снег') : t('rain', 'дождь')
+  if (light) return snow ? t('light snow', 'слабый снег') : t('light rain', 'небольшой дождь')
+  return snow ? t('snow pellets', 'снежная крупа') : t('drizzle', 'морось')
 }
 
 export function fmtPrecip(mmPerHour: number): string {
@@ -116,8 +117,8 @@ export function fmtHour(unixSeconds: number, tzOffsetSec: number): string {
 }
 
 /** Короткий день недели по локальной дате. */
-const WEEKDAYS = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']
-const WEEKDAYS_FULL = [
+const WEEKDAYS = language === 'en' ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']
+const WEEKDAYS_FULL = language === 'en' ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] : [
   'воскресенье',
   'понедельник',
   'вторник',
@@ -150,7 +151,7 @@ export function fmtDateShort(date: string): string {
 }
 
 /** Направление ветра в румбах. 8 румбов — достаточно для виджета. */
-const COMPASS = ['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ']
+const COMPASS = language === 'en' ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] : ['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ']
 
 export function windDirectionLabel(deg: number): string {
   const idx = Math.round((((deg % 360) + 360) % 360) / 45) % 8

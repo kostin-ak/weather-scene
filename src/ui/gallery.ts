@@ -1,3 +1,4 @@
+import { t, translate } from '../i18n.ts'
 import { allScenarios } from '../data/providers/mock.ts'
 import type { ConditionContext } from './conditions.ts'
 import { paintLook } from './custom.ts'
@@ -30,16 +31,16 @@ export class Gallery {
     dialog.setAttribute('aria-labelledby', 'gallery-title')
     const scenarios = allScenarios().sort((a, b) => a.current.code - b.current.code)
     dialog.innerHTML = `
-      <header><strong id="gallery-title">Оформление</strong><button aria-label="Закрыть">${icon('close')}</button></header>
+      <header><strong id="gallery-title">${t('Themes and weather', 'Оформление')}</strong><button aria-label="${t('Close', 'Закрыть')}">${icon('close')}</button></header>
       <div class="gallery-themes">${Object.entries(themes)
-        .map(([id, title]) => `<button data-theme-id="${escapeHtml(id)}">${escapeHtml(title)}</button>`)
+        .map(([id, title]) => `<button data-theme-id="${escapeHtml(id)}">${escapeHtml(translate(title))}</button>`)
         .join('')}</div>
-      <label class="scene-search"><input type="search" placeholder="Поиск погоды" aria-label="Поиск погоды"><small>${scenarios.length} сцен</small></label>
-      <p>Выберите сцену для временного просмотра.</p>
+      <label class="scene-search"><input type="search" placeholder="${t('Search weather', 'Поиск погоды')}" aria-label="${t('Search weather', 'Поиск погоды')}"><small>${scenarios.length} ${t('scenes', 'сцен')}</small></label>
+      <p>${t('Choose a scene to preview it.', 'Выберите сцену для временного просмотра.')}</p>
       <div class="gallery-list">${scenarios
         .map(
           (s) =>
-            `<button data-scene="${escapeHtml(s.id)}">${weatherGlyph(s.current.code, (s.overrides?.solarElevation ?? 1) > 0)}${escapeHtml(s.label)}</button>`,
+            `<button data-scene="${escapeHtml(s.id)}">${weatherGlyph(s.current.code, (s.overrides?.solarElevation ?? 1) > 0)}${escapeHtml(translate(s.label))}</button>`,
         )
         .join('')}</div>`
     root.append(dialog)
@@ -52,7 +53,7 @@ export class Gallery {
         el.hidden = !(el.textContent ?? '').toLowerCase().replaceAll('ё', 'е').includes(query)
         if (!el.hidden) found++
       }
-      dialog.querySelector('small')!.textContent = found ? found + ' / ' + scenarios.length : 'Нет сцен'
+      dialog.querySelector('small')!.textContent = found ? found + ' / ' + scenarios.length : t('No matches', 'Нет сцен')
       list.scrollTop = 0
     }
     search.oninput = filter

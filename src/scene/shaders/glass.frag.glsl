@@ -248,6 +248,9 @@ void main() {
 
   /* ---- sRGB ---- */
   col = linearToSrgb(col);
+  // Cool moonlight opens the shadows without clipping bright stars and lamps.
+  col += uNight * (1.0 - smoothstep(0.08, 0.64, col.g))
+    * (vec3(0.035, 0.075, 0.105) + col * 0.26);
 
   // Premultiplied alpha: канвас создан с premultipliedAlpha=true, и только
   // так скруглённые углы композитятся на прозрачный рабочий стол без тёмной

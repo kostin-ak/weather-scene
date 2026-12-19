@@ -18,7 +18,7 @@ sealed class Payload
     public void CheckTarget()
     {
         if (Directory.Exists(skin) && (File.GetAttributes(skin) & FileAttributes.ReparsePoint) != 0)
-            throw new IOException("Папка WeatherScene является ссылкой. Для рабочей копии проекта используйте npm run build.");
+            throw new IOException(Ui.T("The WeatherScene folder is a link. Run npm run build in your development copy.", "Папка WeatherScene является ссылкой. Для рабочей копии проекта используйте npm run build."));
     }
 
     public void Apply()
@@ -47,6 +47,10 @@ sealed class Payload
                 try
                 {
                     entry.ExtractToFile(temp);
+                    // Existing settings were skipped above, including their original encoding.
+                    if (entry.Name == "settings.inc" && Ui.Russian)
+                        File.WriteAllText(temp, File.ReadAllText(temp).Replace("Language=en", "Language=ru"),
+                            System.Text.Encoding.Unicode);
                     if (exists)
                     {
                         if (File.ReadAllBytes(path).SequenceEqual(File.ReadAllBytes(temp))) continue;
@@ -73,7 +77,7 @@ sealed class Payload
             foreach (var restore in undo)
                 try { restore(); } catch (Exception problem) { failures.Add(problem); }
             if (failures.Count > 1)
-                throw new AggregateException("Не все файлы удалось восстановить. Проверьте копии .bak.", failures);
+                throw new AggregateException(Ui.T("Some files could not be restored. Check the .bak backups.", "Не все файлы удалось восстановить. Проверьте копии .bak."), failures);
             throw;
         }
         foreach (string backup in backups)

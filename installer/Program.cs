@@ -8,6 +8,12 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
+static class Ui
+{
+    public static bool Russian;
+    public static string T(string en, string ru) { return Russian ? ru : en; }
+}
+
 static class Program
 {
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
@@ -36,7 +42,7 @@ static class Program
     {
         using (var p = Process.Start(exe, args))
             if (!p.WaitForExit(15000) || p.ExitCode != 0)
-                throw new IOException("Rainmeter не принял команду. Перезапустите Rainmeter и загрузите WeatherScene.ini.");
+                throw new IOException(Ui.T("Rainmeter did not accept the command. Restart Rainmeter and load WeatherScene.ini.", "Rainmeter не принял команду. Перезапустите Rainmeter и загрузите WeatherScene.ini."));
     }
 
     static void Install(Action<string, int> report)
@@ -48,18 +54,18 @@ static class Program
         int session = Process.GetCurrentProcess().SessionId;
         var running = Process.GetProcessesByName("Rainmeter").Where(p => p.SessionId == session).ToArray();
         if (running.Length > 1)
-            throw new IOException("Запущено несколько копий Rainmeter. Оставьте одну и повторите установку.");
+            throw new IOException(Ui.T("Several copies of Rainmeter are running. Keep one open and try again.", "Запущено несколько копий Rainmeter. Оставьте одну и повторите установку."));
         bool restart = running.Length == 1 && update;
         if (restart)
         {
-            report("Освобождаем плагины Rainmeter…", 55);
+            report(Ui.T("Closing Rainmeter to update the plugins…", "Освобождаем плагины Rainmeter…"), 55);
             Command(exe, "!Quit");
             if (!running[0].WaitForExit(15000))
-                throw new IOException("Закройте Rainmeter и повторите установку.");
+                throw new IOException(Ui.T("Close Rainmeter and try again.", "Закройте Rainmeter и повторите установку."));
         }
         try
         {
-            report("Устанавливаем виджет и плагины…", 70);
+            report(Ui.T("Installing the widget and plugins…", "Устанавливаем виджет и плагины…"), 70);
             payload.Apply();
         }
         catch
@@ -67,36 +73,37 @@ static class Program
             if (restart) Process.Start(exe).Dispose();
             throw;
         }
-        report("Открываем Weather Scene…", 92);
+        report(Ui.T("Opening Weather Scene…", "Открываем Weather Scene…"), 92);
         if (running.Length == 0 || restart)
         {
             using (var p = Process.Start(exe))
                 if (p == null || !p.WaitForInputIdle(20000))
-                    throw new IOException("Откройте Rainmeter и загрузите WeatherScene.ini вручную.");
+                    throw new IOException(Ui.T("Open Rainmeter and load WeatherScene.ini manually.", "Откройте Rainmeter и загрузите WeatherScene.ini вручную."));
         }
         else Command(exe, "!RefreshApp");
         Command(exe, "!ActivateConfig \"WeatherScene\" \"WeatherScene.ini\"");
-        report("Готово", 100);
+        report(Ui.T("Done", "Готово"), 100);
     }
 
     [STAThread]
     static int Main(string[] args)
     {
         bool test = args.Length == 1 && args[0] == "--self-test";
+        Ui.Russian = args.Length == 2 && args[0] == "--update" && args[1] == "ru";
         try
         {
             if (test) { SmokeTest.Run(); return 0; }
             bool first;
             using (var mutex = new Mutex(true, @"Local\WeatherScene.Setup", out first))
             {
-                if (!first) throw new IOException("Установщик уже открыт.");
+                if (!first) throw new IOException(Ui.T("Setup is already open.", "Установщик уже открыт."));
                 Application.EnableVisualStyles();
                 bool update;
                 Locate(Prerequisites.FindRainmeter(), out update);
                 string version = Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
-                bool fromWidget = args.Length == 1 && args[0] == "--update";
+                bool fromWidget = Ui.Russian || (args.Length == 1 && args[0] == "--update");
                 if (fromWidget && !update)
-                    throw new IOException("Установленный виджет не найден. Запустите установщик вручную.");
+                    throw new IOException(Ui.T("The installed widget was not found. Run the installer manually.", "Установленный виджет не найден. Запустите установщик вручную."));
                 using (var form = new SetupForm(update, version, Install))
                 {
                     if (fromWidget) form.StartUpdate();

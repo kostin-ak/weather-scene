@@ -48,7 +48,7 @@ page.setDefaultTimeout(10000)
 const shotNames = new Set()
 const open = async (scenario, date, extra = {}) => {
   await page.clock.setFixedTime(new Date('2030-' + date + 'T12:00:00Z'))
-  const params = new URLSearchParams({ source: 'mock', name: 'Демо', lat: '45', lon: '0', scenario, ...extra })
+  const params = new URLSearchParams({ source: 'mock', name: 'Demo', lat: '45', lon: '0', scenario, ...extra })
   if (extra.source === 'openmeteo') params.delete('scenario')
   await page.goto(origin + '/?' + params)
   await page.waitForSelector('.w-root:not(.loading) .w-cond')
@@ -57,7 +57,7 @@ const open = async (scenario, date, extra = {}) => {
 }
 async function snap(name) {
   await page.mouse.move(1, 1)
-  assert.equal(await page.textContent('.w-loc'), 'Демо')
+  assert.equal(await page.textContent('.w-loc'), 'Demo')
   assert.deepEqual(errors, [])
   const png = await page.locator('#widget').screenshot({ type: 'png' })
   assert.equal(png.readUInt32BE(16), 380)
@@ -121,7 +121,7 @@ try {
   await page.click('.w-settings')
   await page.waitForSelector('.sp.is-open')
   await page.evaluate(() => {
-    document.querySelector('#sp-city').placeholder = 'Демо'
+    document.querySelector('#sp-city').placeholder = 'Demo'
     for (const key of ['latitude', 'longitude', 'owmApiKey']) document.querySelector('[data-f="' + key + '"]').value = ''
   })
   await snap('settings')
@@ -146,7 +146,7 @@ try {
   await open('blizzard','01-18',{source:'openmeteo'})
   await page.click('.w-lake')
   await page.waitForSelector('.lake-days > div')
-  assert.match(await page.textContent('.lake-detail small'), /168 из 168/)
+  assert.match(await page.textContent('.lake-detail small'), /168 of 168/)
   await snap('lake')
   assert.ok([...previews].every(name => shotNames.has(name)))
   console.log('OK', shotNames.size)

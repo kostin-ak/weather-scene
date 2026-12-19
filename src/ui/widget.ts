@@ -1,3 +1,4 @@
+import { t, locale, translate } from '../i18n.ts'
 import type { LakeState } from '../scene/lake.ts'
 import type { SceneFrame } from '../data/derive.ts'
 import type { UiValues, WeatherSnapshot } from '../data/types.ts'
@@ -26,15 +27,15 @@ export interface WidgetUpdate {
 }
 
 const labels = {
-  wind: 'Ветер',
-  humidity: 'Влажность',
-  pressure: 'Давление',
-  uv: 'УФ-индекс',
-  visibility: 'Видимость',
-  dew: 'Точка росы',
+  wind: t('Wind', 'Ветер'),
+  humidity: t('Humidity', 'Влажность'),
+  pressure: t('Pressure', 'Давление'),
+  uv: t('UV index', 'УФ-индекс'),
+  visibility: t('Visibility', 'Видимость'),
+  dew: t('Dew point', 'Точка росы'),
 }
-const sources = { mock: 'Демо', synthetic: 'Симуляция', openmeteo: 'Open-Meteo', owm: 'OpenWeather' }
-const dateFmt = new Intl.DateTimeFormat('ru-RU', {
+const sources = { mock: t('Demo', 'Демо'), synthetic: t('Simulation', 'Симуляция'), openmeteo: 'Open-Meteo', owm: 'OpenWeather' }
+const dateFmt = new Intl.DateTimeFormat(locale, {
   timeZone: 'UTC',
   weekday: 'short',
   day: 'numeric',
@@ -63,8 +64,8 @@ export class Widget {
       <canvas class="thaw" width="52" height="22" aria-hidden="true"></canvas>
       <header class="w-head">
         ${icon('location')}<strong class="w-loc"></strong>
-        <button class="w-gallery" title="Темы и погода" aria-label="Галерея" aria-haspopup="dialog">${icon('gallery')}</button>
-        <button class="w-settings" title="Настройки" aria-label="Настройки" aria-haspopup="dialog">${icon('settings')}</button>
+        <button class="w-gallery" title="${t('Themes and weather', 'Темы и погода')}" aria-label="${t('Gallery', 'Галерея')}" aria-haspopup="dialog">${icon('gallery')}</button>
+        <button class="w-settings" title="${t('Settings', 'Настройки')}" aria-label="${t('Settings', 'Настройки')}" aria-haspopup="dialog">${icon('settings')}</button>
       </header>
       <div class="w-main">
         <div class="w-time"><span class="w-clock"></span><span class="w-date"></span></div>
@@ -72,19 +73,19 @@ export class Widget {
         <strong class="w-cond"></strong>
         <div class="w-feels"></div>
       </div>
-      <button class="w-house" aria-label="Зажечь свет в домике" aria-pressed="false" title="Свет в домике"></button>
-      <button class="w-return" hidden>Выйти из демо ${icon('close')}</button>
+      <button class="w-house" aria-label="${t('Turn on the cabin lights', 'Зажечь свет в домике')}" aria-pressed="false" title="${t('Cabin lights', 'Свет в домике')}"></button>
+      <button class="w-return" hidden>${t('Exit demo', 'Выйти из демо')} ${icon('close')}</button>
       <section class="w-panel">
         <div class="w-details">${(Object.keys(labels) as Array<keyof typeof labels>)
           .map((k) => `<div><span>${icon(k)}${labels[k]}</span><strong class="v-${k}"></strong></div>`)
           .join('')}</div>
         <footer>
-          <span title="Восход">${icon('sunrise')}<span class="w-rise"></span></span>
-          <span title="Закат">${icon('sunset')}<span class="w-set"></span></span>
-          <button class="w-source" aria-label="Обновить погоду"><span></span>${icon('refresh')}</button>
+          <span title="${t('Sunrise', 'Восход')}">${icon('sunrise')}<span class="w-rise"></span></span>
+          <span title="${t('Sunset', 'Закат')}">${icon('sunset')}<span class="w-set"></span></span>
+          <button class="w-source" aria-label="${t('Refresh weather', 'Обновить погоду')}"><span></span>${icon('refresh')}</button>
         </footer>
       </section>
-      <div class="w-status" role="status"><strong></strong><button>Повторить</button></div>`
+      <div class="w-status" role="status"><strong></strong><button>${t('Retry', 'Повторить')}</button></div>`
     container.append(this.root)
     this.thaw = this.root.querySelector<HTMLCanvasElement>('.thaw')!
     this.sway = new TreeSway(this.root)
@@ -105,7 +106,7 @@ export class Widget {
       this.root.classList.toggle('lit', lit)
       this.lighting.update()
       house.setAttribute('aria-pressed', String(lit))
-      house.setAttribute('aria-label', lit ? 'Погасить свет в домике' : 'Зажечь свет в домике')
+      house.setAttribute('aria-label', lit ? t('Turn off the cabin lights', 'Погасить свет в домике') : t('Turn on the cabin lights', 'Зажечь свет в домике'))
     }
   }
 
@@ -207,8 +208,9 @@ export class Widget {
     this.root.classList.toggle('icy-shore', lake.ice >= 0.25)
     this.root.classList.toggle('night', frame.params.solarElevation < -3)
     this.lighting.update()
-    this.text('.w-loc', s.locationName)
-    if (this.el('.w-loc').title !== s.locationName) this.el('.w-loc').title = s.locationName
+    const place = /^(Демо|Demo)$/.test(s.locationName) ? t('Demo', 'Демо') : s.locationName
+    this.text('.w-loc', place)
+    if (this.el('.w-loc').title !== place) this.el('.w-loc').title = place
     this.text('.w-clock', fmtClock(now, s.tzOffsetSec))
     this.text('.w-date', dateFmt.format(local))
     this.text('.w-temp-v', ui.tempText.replace(/^\+/, ''))
@@ -216,16 +218,16 @@ export class Widget {
     this.text(
       '.w-cond',
       dust
-        ? 'Пыльная мгла'
+        ? t('Dust haze', 'Пыльная мгла')
         : s.snowMix > 0.15 && s.snowMix < 0.85 && s.precipMmH > 0
-          ? 'Дождь со снегом'
-          : ui.conditionText,
+          ? t('Rain and snow', 'Дождь со снегом')
+          : translate(ui.conditionText),
     )
-    this.text('.w-feels', 'Ощущается как ' + ui.feelsText)
+    this.text('.w-feels', t('Feels like ', 'Ощущается как ') + ui.feelsText)
     const [speed, direction] = ui.windText.split(' ')
     this.text('.v-wind', `${speed} ${windUnitLabel(settings.unitsWind)} ${direction ?? ''}`)
     this.text('.v-humidity', ui.humidityText)
-    this.text('.v-pressure', ui.pressureText + ' ' + (settings.unitsPressure === 'hPa' ? 'гПа' : 'мм'))
+    this.text('.v-pressure', ui.pressureText + ' ' + (settings.unitsPressure === 'hPa' ? t('hPa', 'гПа') : t('mmHg', 'мм')))
     this.el('.v-pressure').title = ui.pressureText + ' ' + pressureUnitLabel(settings.unitsPressure)
     this.text('.v-uv', ui.uvText + ' · ' + uvLabel(s.uvIndex))
     this.text('.v-visibility', ui.visibilityText)
@@ -234,12 +236,12 @@ export class Widget {
     const day = s.daily.find((d) => d.date === date)
     const rise = day?.sunrise ?? s.sunrise
     const set = day?.sunset ?? s.sunset
-    this.text('.w-rise', rise ? fmtClock(rise, s.tzOffsetSec) : 'нет')
-    this.text('.w-set', set ? fmtClock(set, s.tzOffsetSec) : 'нет')
+    this.text('.w-rise', rise ? fmtClock(rise, s.tzOffsetSec) : t('N/A', 'нет'))
+    this.text('.w-set', set ? fmtClock(set, s.tzOffsetSec) : t('N/A', 'нет'))
     const outdated = stale || s.stale || !!error
-    this.text('.w-source span', outdated ? 'Устарело' : sources[s.source])
+    this.text('.w-source span', outdated ? t('Outdated', 'Устарело') : sources[s.source])
     this.el('.w-source').classList.toggle('stale', outdated)
     this.el('.w-source').title =
-      (error || sources[s.source]) + ' · ' + fmtClock(s.asOf, s.tzOffsetSec) + ' · Обновить'
+      (error || sources[s.source]) + ' · ' + fmtClock(s.asOf, s.tzOffsetSec) + t(' · Refresh', ' · Обновить')
   }
 }

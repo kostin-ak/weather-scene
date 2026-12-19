@@ -18,6 +18,8 @@ static class Update
     const string Helper = "WeatherUpdate.exe";
     const int MaxBytes = 128 * 1024 * 1024;
     static readonly Assembly Self = Assembly.GetExecutingAssembly();
+    static bool russian;
+    static string T(string en, string ru) { return russian ? ru : en; }
 
     public sealed class Release
     {
@@ -40,7 +42,7 @@ static class Update
         if (!Regex.IsMatch(text, @"\A(0|[1-9][0-9]{0,4})(\.(0|[1-9][0-9]{0,4})){2}\z")
             || !Version.TryParse(text + ".0", out next) || next <= current
             || next.Major >= 65535 || next.Minor >= 65535 || next.Build >= 65535)
-            throw new InvalidDataException("Ожидается более новая версия Weather Scene в формате 1.2.3.");
+            throw new InvalidDataException(T("Expected a newer Weather Scene version in the format 1.2.3.", "Ожидается более новая версия Weather Scene в формате 1.2.3."));
         return next;
     }
 
@@ -49,17 +51,17 @@ static class Update
         var release = new JavaScriptSerializer().Deserialize<Release>(json);
         if (release == null || release.draft != false || release.prerelease != false
             || release.tag_name != "v" + target.ToString(3) || release.assets == null)
-            throw new InvalidDataException("Версия на GitHub изменилась. Проверьте обновления ещё раз.");
+            throw new InvalidDataException(T("The latest release on GitHub has changed. Check for updates again.", "Версия на GitHub изменилась. Проверьте обновления ещё раз."));
         Asset found = null;
         foreach (var file in release.assets)
         {
             if (file == null || file.name != Setup) continue;
             if (found != null || file.size <= 0 || file.size > MaxBytes
                 || !Regex.IsMatch(file.digest ?? "", @"\Asha256:[0-9a-fA-F]{64}\z"))
-                throw new InvalidDataException("Не удалось проверить данные установщика на GitHub.");
+                throw new InvalidDataException(T("Could not verify the installer details on GitHub.", "Не удалось проверить данные установщика на GitHub."));
             found = file;
         }
-        if (found == null) throw new InvalidDataException("В релизе GitHub пока нет установщика.");
+        if (found == null) throw new InvalidDataException(T("The GitHub release has no installer yet.", "В релизе GitHub пока нет установщика."));
         return found;
     }
 
@@ -70,7 +72,7 @@ static class Update
             if (file.Length != asset.size || !String.Equals(asset.digest,
                 "sha256:" + BitConverter.ToString(sha.ComputeHash(file)).Replace("-", ""),
                 StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("Размер или контрольная сумма установщика не совпали. Обновление отменено.");
+                throw new InvalidDataException(T("The installer size or checksum did not match. Update canceled.", "Размер или контрольная сумма установщика не совпали. Обновление отменено."));
         }
     }
 
@@ -84,12 +86,12 @@ static class Update
         {
             if (response.StatusCode != HttpStatusCode.OK || response.ResponseUri.Scheme != "https"
                 || response.ContentLength > limit)
-                throw new InvalidDataException("GitHub вернул неожиданный ответ.");
+                throw new InvalidDataException(T("GitHub returned an unexpected response.", "GitHub вернул неожиданный ответ."));
             var buffer = new byte[65536];
             int n;
             while ((n = input.Read(buffer, 0, buffer.Length)) > 0)
             {
-                if (output.Length + n > limit) throw new InvalidDataException("Файл больше ожидаемого размера.");
+                if (output.Length + n > limit) throw new InvalidDataException(T("The file is larger than expected.", "Файл больше ожидаемого размера."));
                 output.Write(buffer, 0, n);
             }
         }
@@ -107,7 +109,7 @@ static class Update
     static void VerifyVersion(string path, Version target)
     {
         if (AssemblyName.GetAssemblyName(path).Version != target)
-            throw new InvalidDataException("Версия установщика не совпадает с версией релиза.");
+            throw new InvalidDataException(T("The installer version does not match the release.", "Версия установщика не совпадает с версией релиза."));
     }
 
     static void Install(string folder, Version target)
@@ -128,7 +130,7 @@ static class Update
             {
                 Verify(file, asset);
                 VerifyVersion(path, target);
-                using (var setup = Start(path, "--update"))
+                using (var setup = Start(path, T("--update", "--update ru")))
                     setup.WaitForExit();
             }
         }
@@ -151,7 +153,7 @@ static class Update
         try
         {
             File.Copy(Self.Location, copy);
-            Start(copy, target.ToString(3) + " " + id.ToString("N") + " \"" + Self.Location + "\"").Dispose();
+            Start(copy, target.ToString(3) + " " + id.ToString("N") + " \"" + Self.Location + "\"" + T("", " ru")).Dispose();
         }
         catch { Cleanup(id); throw; }
     }
@@ -188,6 +190,8 @@ static class Update
                 Cleanup(id);
                 return 0;
             }
+            russian = (args.Length == 2 || args.Length == 4) && args[args.Length - 1] == "ru";
+            if (russian) Array.Resize(ref args, args.Length - 1);
             var target = Target(args.Length == 0 ? "" : args[0], Self.GetName().Version);
             if (args.Length == 1) Launch(target);
             else if (args.Length == 3 && Guid.TryParseExact(args[1], "N", out id)
@@ -200,13 +204,13 @@ static class Update
                 using (var mutex = new Mutex(true, @"Local\WeatherScene.Update", out first))
                     if (first) Install(Folder(id), target);
             }
-            else throw new InvalidDataException("Некорректные параметры обновления.");
+            else throw new InvalidDataException(T("Invalid update arguments.", "Некорректные параметры обновления."));
             return 0;
         }
         catch (Exception e)
         {
             if (test) Console.Error.WriteLine(e);
-            else MessageBox.Show(e.Message, "Обновление Weather Scene", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            else MessageBox.Show(e.Message, T("Weather Scene Update", "Обновление Weather Scene"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
         finally

@@ -20,7 +20,7 @@ body[data-shell='browser'] #widget {
   background: linear-gradient(#205da4, #85c9e4 32%, #7894ac 40%, #274267 46%, #101e33 53%);
 }
 #widget[data-fallback='night'] {
-  background: linear-gradient(#101c40, #384673 30%, #985d76 40%, #293857 46%, #101e33 53%);
+  background: linear-gradient(#183268, #5268a1 30%, #a46f90 40%, #36517a 46%, #172d47 53%);
 }
 #widget[data-fallback] #scene {
   visibility: hidden;
@@ -88,7 +88,15 @@ body[data-shell='browser'] #widget {
     linear-gradient(180deg, var(--custom-sky, transparent), transparent 45%),
     linear-gradient(180deg, #0817314d, transparent 17%),
     radial-gradient(ellipse 76% 39% at 4% 15%, #061a39a6, #071c3959 53%, transparent 95%),
-    linear-gradient(transparent 40%, #0d1c3055 47%, #0d1c30 54%);
+    linear-gradient(transparent 40%, var(--shore-fade, #0d1c3055) 47%, var(--shore, #0d1c30) 54%);
+}
+.night {
+  --shore: #1c3654;
+  --shore-fade: #18395936;
+  --muted: #c6daef;
+}
+.night .w-panel {
+  background: linear-gradient(transparent, var(--shore) 8%, #1a334f 56%, #12273f);
 }
 .w-head,
 .w-main {

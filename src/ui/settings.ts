@@ -1,3 +1,4 @@
+import { language, setLanguage, t, translate } from '../i18n.ts'
 import type { PlatformAdapter, WidgetSettings } from '../platform/adapter.ts'
 import { allScenarios } from '../data/providers/mock.ts'
 import { escapeHtml } from './icons.ts'
@@ -104,105 +105,113 @@ export class SettingsPanel {
   }
 
   private render(s: WidgetSettings): void {
-    const keyState = s.owmKeyLength > 0 ? 'задан' : 'не задан'
+    const keyState = s.owmKeyLength > 0 ? t('set', 'задан') : t('not set', 'не задан')
+    const demo = /^(Демо|Demo)$/.test(s.locationName)
     const canWriteKey = typeof this.adapter.writeOwmApiKey === 'function'
     this.root.innerHTML = `
       <header class="sp-head">
-        <h1 id="sp-title">Настройки</h1>
-        <button type="button" class="sp-button sp-close" data-act="close" aria-label="Закрыть настройки">×</button>
+        <h1 id="sp-title">${t('Settings', 'Настройки')}</h1>
+        <label class="sp-language">
+          <span>${t('Language', 'Язык')}</span>
+          <select data-f="language" title="${t('Changing the language reloads the widget', 'При смене языка виджет перезагрузится')}">
+            ${option('en', 'English', language)}
+            ${option('ru', 'Русский', language)}
+          </select>
+        </label>
+        <button type="button" class="sp-button sp-close" data-act="close" aria-label="${t('Close settings', 'Закрыть настройки')}">×</button>
       </header>
       <form class="sp-form">
         <fieldset class="sp-body">
           <section class="sp-section" aria-labelledby="sp-data">
-            <h2 id="sp-data">Данные</h2>
+            <h2 id="sp-data">${t('Weather data', 'Данные')}</h2>
             <div class="sp-two sp-source">
               <label class="sp-field">
-                <span>Источник</span>
+                <span>${t('Source', 'Источник')}</span>
                 <select data-f="dataSource">
-                  ${option('mock', 'Готовые сценарии', s.dataSource)}
-                  ${option('synthetic', 'Симуляция', s.dataSource)}
+                  ${option('mock', t('Preset scenes', 'Готовые сценарии'), s.dataSource)}
+                  ${option('synthetic', t('Simulation', 'Симуляция'), s.dataSource)}
                   ${option('openmeteo', 'Open-Meteo', s.dataSource)}
                   ${option('owm', 'OpenWeatherMap', s.dataSource)}
                 </select>
               </label>
               <label class="sp-field">
-                <span>Опрос, мин</span>
+                <span>${t('Interval, min', 'Опрос, мин')}</span>
                 <input type="number" data-f="pollMinutes" min="1" max="180" step="1" value="${s.pollMinutes}" required>
               </label>
             </div>
             <label class="sp-field" data-el="mock">
-              <span>Сценарий</span>
-              <select data-f="mockScenario">${allScenarios().map(scene=>option(scene.id, scene.label, s.mockScenario)).join('')}</select>
+              <span>${t('Scene', 'Сценарий')}</span>
+              <select data-f="mockScenario">${allScenarios().map(scene=>option(scene.id, translate(scene.label), s.mockScenario)).join('')}</select>
             </label>
             <div class="sp-owm" data-el="owm">
               <div class="sp-two">
                 <label class="sp-field">
-                  <span>План OWM</span>
+                  <span>${t('OWM plan', 'План OWM')}</span>
                   <select data-f="owmPlan">
-                    ${option('free', 'Бесплатный', s.owmPlan)}
+                    ${option('free', t('Free', 'Бесплатный'), s.owmPlan)}
                     ${option('onecall', 'One Call 3.0', s.owmPlan)}
                   </select>
                 </label>
                 <label class="sp-field">
-                  <span data-el="key-label">Ключ OWM · ${keyState}</span>
-                  <input type="password" data-f="owmApiKey" placeholder="Новый ключ" autocomplete="off"
+                  <span data-el="key-label">${t('OWM key · ', 'Ключ OWM · ')}${keyState}</span>
+                  <input type="password" data-f="owmApiKey" placeholder="${t('New key', 'Новый ключ')}" autocomplete="off"
                     spellcheck="false" aria-describedby="sp-owm-note" ${canWriteKey ? '' : 'disabled'}>
                 </label>
               </div>
               <p class="sp-note" id="sp-owm-note">${canWriteKey
-                ? 'Для применения координат, плана и ключа OWM в Rainmeter сохраните настройки с перезапуском.'
-                : 'Ввод ключа доступен в Rainmeter.'}</p>
+                ? t('Save and restart Rainmeter to apply the coordinates, OWM plan and key.', 'Для применения координат, плана и ключа OWM в Rainmeter сохраните настройки с перезапуском.')
+                : t('You can enter a key in Rainmeter.', 'Ввод ключа доступен в Rainmeter.')}</p>
             </div>
           </section>
 
           <section class="sp-section" aria-labelledby="sp-location">
-            <h2 id="sp-location">Местоположение</h2>
+            <h2 id="sp-location">${t('Location', 'Местоположение')}</h2>
             <div class="sp-field">
-              <label for="sp-city">Поиск города</label>
+              <label for="sp-city">${t('City search', 'Поиск города')}</label>
               <div class="sp-row">
-                <input id="sp-city" type="search" data-f="city" placeholder="Введите название города" spellcheck="false"
+                <input id="sp-city" type="search" data-f="city" placeholder="${t('Enter a city name', 'Введите название города')}" spellcheck="false"
                   autocomplete="off" aria-controls="sp-results">
-                <button type="button" class="sp-button" data-act="search">Найти</button>
+                <button type="button" class="sp-button" data-act="search">${t('Search', 'Найти')}</button>
               </div>
             </div>
-            <ul id="sp-results" class="sp-results" aria-label="Результаты поиска" hidden></ul>
+            <ul id="sp-results" class="sp-results" aria-label="${t('Search results', 'Результаты поиска')}" hidden></ul>
             <div class="sp-field">
-              <button type="button" class="sp-button sp-geo" data-act="geo" aria-describedby="sp-geo-note">Определить местоположение</button>
-              <p class="sp-note" id="sp-geo-note">Для поиска названия координаты передаются BigDataCloud.</p>
+              <button type="button" class="sp-button sp-geo" data-act="geo" aria-describedby="sp-geo-note">${t('Use my location', 'Определить местоположение')}</button>
+              <p class="sp-note" id="sp-geo-note">${t('Coordinates are sent to BigDataCloud to find the city name.', 'Для поиска названия координаты передаются BigDataCloud.')}</p>
             </div>
             <p class="sp-status" data-el="location-status" role="status"></p>
             <label class="sp-field">
-              <span>Название в виджете</span>
-              <input type="text" data-f="locationName" value="${escapeHtml(s.locationName)}" spellcheck="false">
+              <span>${t('Display name', 'Название в виджете')}</span>
+              <input type="text" data-f="locationName" value="${escapeHtml(demo ? t('Demo', 'Демо') : s.locationName)}" spellcheck="false">
             </label>
             <div class="sp-two">
               <label class="sp-field">
-                <span>Широта</span>
+                <span>${t('Latitude', 'Широта')}</span>
                 <input type="number" step="any" min="-90" max="90" data-f="latitude" value="${s.latitude}" required>
               </label>
               <label class="sp-field">
-                <span>Долгота</span>
+                <span>${t('Longitude', 'Долгота')}</span>
                 <input type="number" step="any" min="-180" max="180" data-f="longitude" value="${s.longitude}" required>
               </label>
             </div>
           </section>
 
           <section class="sp-section" aria-labelledby="sp-units">
-            <h2 id="sp-units">Единицы измерения</h2>
+            <h2 id="sp-units">${t('Units', 'Единицы измерения')}</h2>
             <div class="sp-two">
               <label class="sp-field">
-                <span>Давление</span>
+                <span>${t('Pressure', 'Давление')}</span>
                 <select data-f="unitsPressure">
-                  ${option('mmHg', 'мм рт. ст.', s.unitsPressure)}
-                  ${option('hPa', 'гПа', s.unitsPressure)}
+                  ${option('mmHg', t('mmHg', 'мм рт. ст.'), s.unitsPressure)}
+                  ${option('hPa', t('hPa', 'гПа'), s.unitsPressure)}
                 </select>
               </label>
               <label class="sp-field">
-                <span>Скорость ветра</span>
+                <span>${t('Wind speed', 'Скорость ветра')}</span>
                 <select data-f="unitsWind">
-                  ${option('ms', 'м/с', s.unitsWind)}
-                  ${option('kmh', 'км/ч', s.unitsWind)}
-                  ${option('mph', 'мили/ч', s.unitsWind)}
+                  ${option('ms', t('m/s', 'м/с'), s.unitsWind)}
+                  ${option('kmh', t('km/h', 'км/ч'), s.unitsWind)}
+                  ${option('mph', t('mph', 'мили/ч'), s.unitsWind)}
                 </select>
               </label>
             </div>
@@ -212,13 +221,23 @@ export class SettingsPanel {
         <footer class="sp-footer">
           <p class="sp-status" data-el="save-status" role="status"></p>
           <div class="sp-actions">
-            <button type="submit" class="sp-button sp-primary" data-act="save">Сохранить</button>
-            <button type="submit" class="sp-button" data-act="reload">Сохранить и перезапустить</button>
+            <button type="submit" class="sp-button sp-primary" data-act="save">${t('Save', 'Сохранить')}</button>
+            <button type="submit" class="sp-button" data-act="reload">${t('Save and restart', 'Сохранить и перезапустить')}</button>
           </div>
         </footer>
       </form>
     `
 
+    // Only localize the bundled default. Saving unrelated fields must keep the original value.
+    if (demo) {
+      const name = this.field('locationName')
+      name.dataset.demo = s.locationName
+      name.addEventListener('input', () => delete name.dataset.demo, { once: true })
+    }
+    const picker = this.field<HTMLSelectElement>('language')
+    picker.addEventListener('change', () => {
+      if (picker.value === 'en' || picker.value === 'ru') void setLanguage(picker.value)
+    })
     const body = this.root.querySelector('.sp-body')!
     if (this.updatesSection.classList.contains('has-update')) body.prepend(this.updatesSection)
     else body.append(this.updatesSection)
@@ -287,15 +306,15 @@ export class SettingsPanel {
     if (name.length < 2) {
       this.cancelLocationRequest()
       this.renderResults([])
-      this.status('location', 'Введите хотя бы две буквы названия города.', true)
+      this.status('location', t('Enter at least two letters.', 'Введите хотя бы две буквы названия города.'), true)
       city.focus()
       return
     }
 
     const request = this.beginLocationRequest()
-    this.status('location', 'Ищу город…')
+    this.status('location', t('Searching…', 'Ищу город…'))
     try {
-      const params = new URLSearchParams({ name, count: '6', language: 'ru', format: 'json' })
+      const params = new URLSearchParams({ name, count: '6', language, format: 'json' })
       const data = await fetchJson<{ results?: GeocodeResult[] }>(FORWARD_GEOCODER, params, request.signal)
       if (request.signal.aborted) return
 
@@ -303,9 +322,9 @@ export class SettingsPanel {
         typeof item?.name === 'string' && Number.isFinite(item.latitude) && Number.isFinite(item.longitude),
       )
       this.renderResults(results)
-      this.status('location', results.length ? `Найдено: ${results.length}. Выберите город.` : 'Город не найден.')
+      this.status('location', results.length ? t(`Found ${results.length}. Choose a city.`, `Найдено: ${results.length}. Выберите город.`) : t('No cities found.', 'Город не найден.'))
     } catch {
-      if (!request.signal.aborted) this.status('location', 'Поиск недоступен. Повторите попытку.', true)
+      if (!request.signal.aborted) this.status('location', t('Search unavailable. Try again.', 'Поиск недоступен. Повторите попытку.'), true)
     }
   }
 
@@ -328,7 +347,7 @@ export class SettingsPanel {
         this.setLocation(result.latitude, result.longitude, result.name)
         this.field('city').value = result.name
         this.renderResults([])
-        this.status('location', `Выбрано: ${result.name}`)
+        this.status('location', t('Selected: ', 'Выбрано: ') + result.name)
         this.field('locationName').focus()
       })
       item.appendChild(button)
@@ -339,6 +358,7 @@ export class SettingsPanel {
   private setLocation(latitude: number, longitude: number, name: string): void {
     this.field('latitude').value = String(latitude)
     this.field('longitude').value = String(longitude)
+    delete this.field('locationName').dataset.demo
     this.field('locationName').value = name
     this.status('save', '')
   }
@@ -346,11 +366,11 @@ export class SettingsPanel {
   private async detect(): Promise<void> {
     const request = this.beginLocationRequest()
     if (!navigator.geolocation) {
-      this.status('location', 'Геолокация недоступна. Найдите город или введите координаты.', true)
+      this.status('location', t('Location unavailable. Search for a city or enter coordinates.', 'Геолокация недоступна. Найдите город или введите координаты.'), true)
       return
     }
 
-    this.status('location', 'Определяю местоположение…')
+    this.status('location', t('Finding your location…', 'Определяю местоположение…'))
     try {
       const { latitude, longitude } = await getCoordinates(request.signal)
       if (request.signal.aborted) return
@@ -358,12 +378,12 @@ export class SettingsPanel {
       const coords = `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`
       this.field('city').value = ''
       this.setLocation(latitude, longitude, coords)
-      this.status('location', 'Координаты найдены. Уточняю название…')
+      this.status('location', t('Coordinates found. Looking up the city…', 'Координаты найдены. Уточняю название…'))
 
       const params = new URLSearchParams({
         latitude: latitude.toFixed(5),
         longitude: longitude.toFixed(5),
-        localityLanguage: 'ru',
+        localityLanguage: language,
       })
       let name: string | undefined
       try {
@@ -376,10 +396,10 @@ export class SettingsPanel {
       if (request.signal.aborted) return
 
       if (name) this.field('locationName').value = name
-      this.status('location', name ? `Местоположение: ${name}` : 'Координаты определены.')
+      this.status('location', name ? t('Location: ', 'Местоположение: ') + name : t('Coordinates found.', 'Координаты определены.'))
     } catch (error) {
       if (!request.signal.aborted) {
-        this.status('location', error instanceof Error ? error.message : 'Не удалось определить местоположение.', true)
+        this.status('location', error instanceof Error ? error.message : t('Could not find your location.', 'Не удалось определить местоположение.'), true)
       }
     }
   }
@@ -392,24 +412,25 @@ export class SettingsPanel {
     const source = this.field<HTMLSelectElement>('dataSource').value as WidgetSettings['dataSource']
     const key = source === 'owm' ? keyInput.value.trim() : ''
     if (this.adapter.id === 'rainmeter' && /["\[\]#\r\n]/.test(name.value)) {
-      this.status('save', 'Уберите из названия кавычки, квадратные скобки и знак #.', true)
+      this.status('save', t('Remove quotes, square brackets and # from the name.', 'Уберите из названия кавычки, квадратные скобки и знак #.'), true)
       name.focus()
       return
     }
     if (key && !/^[a-z0-9]+$/i.test(key)) {
-      this.status('save', 'В ключе OWM допустимы только латинские буквы и цифры.', true)
+      this.status('save', t('The OWM key can only contain Latin letters and digits.', 'В ключе OWM допустимы только латинские буквы и цифры.'), true)
       keyInput.focus()
       return
     }
 
     const latitude = this.field('latitude').valueAsNumber
     const longitude = this.field('longitude').valueAsNumber
+    const keepDemo = name.dataset.demo && name.value === translate('Демо')
     const patch = {
       dataSource: source,
       mockScenario: this.field<HTMLSelectElement>('mockScenario').value,
       latitude,
       longitude,
-      locationName: name.value.trim() || `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`,
+      locationName: keepDemo ? name.dataset.demo! : name.value.trim() || `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`,
       pollMinutes: this.field('pollMinutes').valueAsNumber,
       owmPlan: this.field<HTMLSelectElement>('owmPlan').value as WidgetSettings['owmPlan'],
       unitsPressure: this.field<HTMLSelectElement>('unitsPressure').value as WidgetSettings['unitsPressure'],
@@ -419,22 +440,22 @@ export class SettingsPanel {
     this.cancelLocationRequest()
     this.renderResults([])
     this.status('location', '')
-    this.status('save', 'Сохраняю…')
+    this.status('save', t('Saving…', 'Сохраняю…'))
     this.setSaving(true)
     try {
       await this.adapter.writeSettings(patch)
       if (key && this.adapter.writeOwmApiKey) {
         await this.adapter.writeOwmApiKey(key)
         keyInput.value = ''
-        this.root.querySelector('[data-el="key-label"]')!.textContent = 'Ключ OWM · задан'
+        this.root.querySelector('[data-el="key-label"]')!.textContent = t('OWM key · set', 'Ключ OWM · задан')
       }
 
-      name.value = patch.locationName
+      if (!keepDemo) name.value = patch.locationName
       this.onSaved({ ...(await this.adapter.getSettings()), ...patch })
-      this.status('save', reload ? 'Настройки сохранены. Перезапускаю…' : 'Настройки сохранены.')
+      this.status('save', reload ? t('Settings saved. Restarting…', 'Настройки сохранены. Перезапускаю…') : t('Settings saved.', 'Настройки сохранены.'))
       if (reload) this.adapter.reload()
     } catch {
-      this.status('save', 'Не удалось сохранить настройки. Повторите попытку.', true)
+      this.status('save', t('Could not save settings. Try again.', 'Не удалось сохранить настройки. Повторите попытку.'), true)
     } finally {
       this.setSaving(false)
       this.root.querySelector<HTMLButtonElement>(`[data-act="${reload ? 'reload' : 'save'}"]`)?.focus()
@@ -443,6 +464,7 @@ export class SettingsPanel {
 
   private setSaving(saving: boolean): void {
     this.saving = saving
+    this.field<HTMLSelectElement>('language').disabled = saving
     this.root.querySelector<HTMLFieldSetElement>('fieldset')!.disabled = saving
     this.root.querySelectorAll<HTMLButtonElement>('.sp-head button, .sp-footer button').forEach((button) => {
       button.disabled = saving
@@ -475,8 +497,8 @@ function getCoordinates(signal: AbortSignal): Promise<GeolocationCoordinates> {
       finish()
       reject(new Error(message))
     }
-    const cancel = (): void => fail('Определение местоположения отменено.')
-    const timeout = window.setTimeout(() => fail('Истекло время ожидания геолокации.'), REQUEST_TIMEOUT + 1000)
+    const cancel = (): void => fail(t('Location request cancelled.', 'Определение местоположения отменено.'))
+    const timeout = window.setTimeout(() => fail(t('Location request timed out.', 'Истекло время ожидания геолокации.')), REQUEST_TIMEOUT + 1000)
     signal.addEventListener('abort', cancel, { once: true })
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
@@ -485,11 +507,11 @@ function getCoordinates(signal: AbortSignal): Promise<GeolocationCoordinates> {
       },
       ({ code }) => {
         const messages: Record<number, string> = {
-          1: 'Доступ к геолокации запрещён. Найдите город или введите координаты.',
-          2: 'Позиция недоступна. Найдите город или введите координаты.',
-          3: 'Истекло время ожидания геолокации.',
+          1: t('Location access denied. Search for a city or enter coordinates.', 'Доступ к геолокации запрещён. Найдите город или введите координаты.'),
+          2: t('Position unavailable. Search for a city or enter coordinates.', 'Позиция недоступна. Найдите город или введите координаты.'),
+          3: t('Location request timed out.', 'Истекло время ожидания геолокации.'),
         }
-        fail(messages[code] ?? 'Не удалось определить местоположение.')
+        fail(messages[code] ?? t('Could not find your location.', 'Не удалось определить местоположение.'))
       },
       { enableHighAccuracy: false, timeout: REQUEST_TIMEOUT, maximumAge: 600000 },
     )

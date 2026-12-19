@@ -16,6 +16,7 @@ public sealed class SetupForm : Form
     readonly Image preview;
     readonly Button action;
     readonly Button cancel;
+    readonly Button language;
     readonly float scale;
     Stage stage;
     bool fromWidget;
@@ -39,7 +40,6 @@ public sealed class SetupForm : Form
         this.update = update;
         this.version = version;
         this.install = install;
-        Text = (update ? "Обновление" : "Установка") + " Weather Scene";
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
@@ -54,12 +54,26 @@ public sealed class SetupForm : Form
         using (Graphics g = CreateGraphics())
             scale = Math.Min(g.DpiX / 96f, Math.Min((work.Width - 30) / 834f, (work.Height - 84) / 548f));
         ClientSize = new Size(Px(834), Px(548));
-        action = MakeButton(update ? "Обновить" : "Установить", 600, 459, 198, true);
+        action = MakeButton("", 600, 459, 198, true);
         action.Click += StartOrClose;
         AcceptButton = action;
-        cancel = MakeButton("Отмена", 456, 459, 126, false);
+        cancel = MakeButton("", 456, 459, 126, false);
         cancel.Click += delegate { Close(); };
         CancelButton = cancel;
+        language = MakeButton("", 687, 20, 111, false);
+        language.ForeColor = Blue;
+        language.Click += delegate { Ui.Russian = !Ui.Russian; Translate(); };
+        Translate();
+    }
+
+    void Translate()
+    {
+        Text = (update ? Ui.T("Update", "Обновление") : Ui.T("Install", "Установка")) + " Weather Scene";
+        action.Text = update ? Ui.T("Update", "Обновить") : Ui.T("Install", "Установить");
+        cancel.Text = Ui.T("Cancel", "Отмена");
+        language.Text = Ui.T("Русский", "English");
+        language.AccessibleName = Ui.T("Switch to Russian", "Переключить на английский");
+        Invalidate();
     }
 
     int Px(float value) { return (int)Math.Round(value * scale); }
@@ -102,8 +116,8 @@ public sealed class SetupForm : Form
             return;
         }
         stage = Stage.Running;
-        action.Visible = cancel.Visible = false;
-        message = "Подготовка файлов…";
+        action.Visible = cancel.Visible = language.Visible = false;
+        message = Ui.T("Preparing files…", "Подготовка файлов…");
         Invalidate();
         try
         {
@@ -122,7 +136,7 @@ public sealed class SetupForm : Form
             stage = Stage.Failed;
             message = ex.Message;
         }
-        action.Text = stage == Stage.Done ? "Готово" : "Закрыть";
+        action.Text = stage == Stage.Done ? Ui.T("Done", "Готово") : Ui.T("Close", "Закрыть");
         action.Visible = true;
         action.Focus();
         Invalidate();
@@ -180,23 +194,23 @@ public sealed class SetupForm : Form
             g.DrawImage(preview, 0, 0, 292, 476);
         }
         g.Restore(state);
-        LabelAt(g, (update ? "ОБНОВЛЕНИЕ" : "УСТАНОВКА") + "   /   " + version, 372, 37, 14, Blue, true);
+        LabelAt(g, (update ? Ui.T("UPDATE", "ОБНОВЛЕНИЕ") : Ui.T("SETUP", "УСТАНОВКА")) + "   /   " + version, 372, 37, 14, Blue, true);
         LabelAt(g, "Weather Scene", 370, 61, 37, Ink, true);
         using (Pen line = new Pen(Color.FromArgb(42, 65, 90)))
             g.DrawLine(line, 375, 133, 798, 133);
         if (stage == Stage.Ready)
         {
-            Item(g, 161, "Погодный виджет", "Анимированный пейзаж для Rainmeter");
-            Item(g, 221, "WebView2", "Плагин для отображения сцены и прогноза");
-            Item(g, 281, "Энергосбережение", "Анимация на паузе, пока виджет скрыт");
-            LabelAt(g, update ? "Ваши настройки и расширения сохранятся." :
-                "Город можно выбрать в настройках виджета.", 372, 352, 16, Ink, true);
-            LabelAt(g, "Может потребоваться перезапуск Rainmeter или разрешение Windows на установку компонентов.",
+            Item(g, 161, Ui.T("Weather widget", "Погодный виджет"), Ui.T("An animated landscape for Rainmeter", "Анимированный пейзаж для Rainmeter"));
+            Item(g, 221, "WebView2", Ui.T("Displays the scene and weather forecast", "Плагин для отображения сцены и прогноза"));
+            Item(g, 281, Ui.T("Power saving", "Энергосбережение"), Ui.T("Animation pauses while the widget is hidden", "Анимация на паузе, пока виджет скрыт"));
+            LabelAt(g, update ? Ui.T("Your settings and extensions will be preserved.", "Ваши настройки и расширения сохранятся.") :
+                Ui.T("Choose a city in the widget settings after setup.", "Город можно выбрать в настройках виджета."), 372, 352, 16, Ink, true);
+            LabelAt(g, Ui.T("Rainmeter may restart. Windows may ask for permission to install required components.", "Может потребоваться перезапуск Rainmeter или разрешение Windows на установку компонентов."),
                 372, 383, 15, Muted);
         }
         else if (stage == Stage.Running)
         {
-            LabelAt(g, update ? "Обновляем виджет" : "Устанавливаем виджет", 372, 194, 23, Ink, true);
+            LabelAt(g, update ? Ui.T("Updating the widget", "Обновляем виджет") : Ui.T("Installing the widget", "Устанавливаем виджет"), 372, 194, 23, Ink, true);
             LabelAt(g, message, 372, 242, 17, Muted, false, 425, 122);
             using (Pen rail = new Pen(Color.FromArgb(39, 62, 88), 7))
             using (Pen bar = new Pen(Blue, 7))
@@ -208,14 +222,14 @@ public sealed class SetupForm : Form
         }
         else if (stage == Stage.Done)
         {
-            LabelAt(g, update ? "Виджет обновлён" : "Виджет установлен", 372, 190, 26, Blue, true);
-            LabelAt(g, update ? "Ваши настройки и расширения сохранены." :
-                "Нажмите на значок с ползунками в правом верхнем углу виджета, чтобы выбрать город.", 372, 248, 18, Ink, false, 425, 100);
-            LabelAt(g, "Кнопка с горами открывает галерею погоды и праздников.", 372, 347, 16, Muted);
+            LabelAt(g, update ? Ui.T("Widget updated", "Виджет обновлён") : Ui.T("Widget installed", "Виджет установлен"), 372, 190, 26, Blue, true);
+            LabelAt(g, update ? Ui.T("Your settings and extensions have been preserved.", "Ваши настройки и расширения сохранены.") :
+                Ui.T("Click the sliders in the upper right corner of the widget to choose a city.", "Нажмите на значок с ползунками в правом верхнем углу виджета, чтобы выбрать город."), 372, 248, 18, Ink, false, 425, 100);
+            LabelAt(g, Ui.T("Click the mountains to explore weather and holiday scenes.", "Кнопка с горами открывает галерею погоды и праздников."), 372, 347, 16, Muted);
         }
         else
         {
-            LabelAt(g, update ? "Не удалось обновить виджет" : "Не удалось установить виджет", 372, 165, 22, Color.FromArgb(255, 183, 148), true);
+            LabelAt(g, update ? Ui.T("Could not update the widget", "Не удалось обновить виджет") : Ui.T("Could not install the widget", "Не удалось установить виджет"), 372, 165, 22, Color.FromArgb(255, 183, 148), true);
             LabelAt(g, message, 372, 214, 16, Ink, false, 425, 212);
         }
     }

@@ -1,45 +1,33 @@
-﻿; Пользовательские настройки Weather Scene.
-;
-; Скопируйте этот файл в settings.inc рядом с ним и правьте settings.inc.
-; Файл settings.inc НЕ входит в git и не перезаписывается при обновлении
-; скина, поэтому настройки переживают переустановку.
-;
-; Значения отсюда переопределяют дефолты из WeatherScene.ini: при конфликте
-; одноимённых ключей [Variables] побеждает файл, подключённый через @Include
-; позже.
-;
-; ВАЖНО: панель настроек внутри виджета (правый клик по скину → «Настройки…»)
-; пишет в этот файл автоматически через !WriteKeyValue. Руками править нужно
-; только если виджет не запускается.
+﻿; Weather Scene user settings
+; For a manual installation, copy this file to settings.inc in this folder.
+; The widget edits settings.inc automatically. Updates preserve existing files.
+; Values here override defaults in WeatherScene.ini.
 
 [Variables]
-; Источник данных:
-;   mock       - эталонные сценарии из src/mocks/scenarios (без сети)
-;   synthetic  - погода, эволюционирующая во времени из шума (без сети)
-;   openmeteo  - Open-Meteo, ключ НЕ нужен (рекомендуется)
-;   owm        - OpenWeatherMap, нужен ключ ниже
+; Interface language: en (English) or ru (Russian).
+Language=en
+
+; mock uses offline examples, synthetic simulates weather over time.
+; openmeteo uses live weather without a key. owm requires an API key.
 DataSource=mock
 
-; Тариф OWM: free (без карты, два запроса) или onecall (One Call 3.0).
+; OpenWeatherMap plans: free or onecall (One Call 3.0).
 OwmPlan=free
 
-; Ключ OpenWeatherMap. ОСТАВЛЯЙТЕ ПУСТЫМ, если пользуетесь Open-Meteo.
-; Ключ используется только внутри этого .ini: curl подставляет его в URL,
-; и в JavaScript он не попадает никогда.
+; Leave this empty for Open-Meteo. Rainmeter keeps the key out of JavaScript.
 OwmApiKey=
 
-; Координаты. Быстрее всего узнать их через поиск города в панели настроек.
+; Use city search in the widget settings to select your location.
 Latitude=50
 Longitude=0
-LocationName=Демо
+LocationName=Demo
 
-; Период опроса в минутах. Не ставьте меньше 5: Open-Meteo обновляет модель
-; раз в 15 минут, а частые запросы расходуют лимит non-commercial впустую.
+; Refresh interval in minutes. Use at least 5 to avoid unnecessary requests.
 PollMinutes=10
 
-; Единицы: mmHg или hPa; ms, kmh или mph.
+; Pressure: mmHg or hPa. Wind: ms, kmh or mph.
 UnitsPressure=mmHg
 UnitsWind=ms
 
-; Сценарий для DataSource=mock. Список - в src/mocks/scenarios/.
+; Offline example from src/mocks/scenarios/.
 MockScenario=overcast-drizzle-cold

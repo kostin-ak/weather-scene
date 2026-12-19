@@ -1,3 +1,4 @@
+import { t } from '../i18n.ts'
 import './forecast.css'
 
 import type { DailyPoint, WeatherSnapshot } from '../data/types.ts'
@@ -23,25 +24,25 @@ const visible = 6
 type Metric = [label: string, value: string]
 
 function hourlyMetrics({ point }: HourlyView, unit: WindUnit): Metric[] {
-  const visibility = point.visibilityM >= 0 ? fmtVisibility(point.visibilityM) : 'Нет данных'
+  const visibility = point.visibilityM >= 0 ? fmtVisibility(point.visibilityM) : t('Unavailable', 'Нет данных')
   return [
-    ['Температура', fmtTempUnit(point.tempC)],
-    ['Ощущается', fmtTempUnit(point.feelsLikeC)],
-    ['Вероятность осадков', `${Math.round(point.precipProb * 100)}%`],
-    ['Интенсивность', `${fmtPrecip(point.precipMmH)} мм/ч`],
-    ['Ветер', `${fmtWind(point.windMs, unit)} ${windUnitLabel(unit)} ${windDirectionLabel(point.windDirDeg)}`],
-    ['Видимость', visibility],
+    [t('Temperature', 'Температура'), fmtTempUnit(point.tempC)],
+    [t('Feels like', 'Ощущается'), fmtTempUnit(point.feelsLikeC)],
+    [t('Chance of precipitation', 'Вероятность осадков'), `${Math.round(point.precipProb * 100)}%`],
+    [t('Precipitation rate', 'Интенсивность'), `${fmtPrecip(point.precipMmH)} ${t('mm/h', 'мм/ч')}`],
+    [t('Wind', 'Ветер'), `${fmtWind(point.windMs, unit)} ${windUnitLabel(unit)} ${windDirectionLabel(point.windDirDeg)}`],
+    [t('Visibility', 'Видимость'), visibility],
   ]
 }
 
 function dailyMetrics(day: DailyPoint, offset: number): Metric[] {
   return [
-    ['Минимум', fmtTempUnit(day.tMinC)],
-    ['Максимум', fmtTempUnit(day.tMaxC)],
-    ['Осадки за сутки', `${fmtPrecip(day.precipSumMm)} мм`],
-    ['Снег за сутки', `${fmtPrecip(day.snowSumCm)} см`],
-    ['Восход', day.sunrise > 0 ? fmtClock(day.sunrise, offset) : 'Нет данных'],
-    ['Закат', day.sunset > 0 ? fmtClock(day.sunset, offset) : 'Нет данных'],
+    [t('Low', 'Минимум'), fmtTempUnit(day.tMinC)],
+    [t('High', 'Максимум'), fmtTempUnit(day.tMaxC)],
+    [t('Daily precipitation', 'Осадки за сутки'), `${fmtPrecip(day.precipSumMm)} ${t('mm', 'мм')}`],
+    [t('Daily snowfall', 'Снег за сутки'), `${fmtPrecip(day.snowSumCm)} ${t('cm', 'см')}`],
+    [t('Sunrise', 'Восход'), day.sunrise > 0 ? fmtClock(day.sunrise, offset) : t('Unavailable', 'Нет данных')],
+    [t('Sunset', 'Закат'), day.sunset > 0 ? fmtClock(day.sunset, offset) : t('Unavailable', 'Нет данных')],
   ]
 }
 
@@ -70,12 +71,12 @@ export class Forecast {
     panel.insertAdjacentHTML(
       'afterbegin',
       `
-      <nav aria-label="Прогноз">
-        <button type="button" class="by-hour" aria-pressed="true">По часам</button>
-        <button type="button" class="by-day" aria-pressed="false">На неделю</button>
+      <nav aria-label="${t('Forecast', 'Прогноз')}">
+        <button type="button" class="by-hour" aria-pressed="true">${t('Hourly', 'По часам')}</button>
+        <button type="button" class="by-day" aria-pressed="false">${t('Weekly', 'На неделю')}</button>
         <div class="w-pages">
-          <button type="button" aria-label="Предыдущие часы">${icon('prev')}</button>
-          <button type="button" aria-label="Следующие часы">${icon('next')}</button>
+          <button type="button" aria-label="${t('Previous hours', 'Предыдущие часы')}">${icon('prev')}</button>
+          <button type="button" aria-label="${t('Next hours', 'Следующие часы')}">${icon('next')}</button>
         </div>
       </nav>
       <div class="w-hourly"></div><div class="w-daily"></div>
@@ -85,7 +86,7 @@ export class Forecast {
             <h2 id="forecast-detail-title"></h2>
             <p class="w-period-summary"></p>
           </div>
-          <button type="button" aria-label="Закрыть детали прогноза" title="Закрыть детали">${icon('close')}</button>
+          <button type="button" aria-label="${t('Close forecast details', 'Закрыть детали прогноза')}" title="${t('Close details', 'Закрыть детали')}">${icon('close')}</button>
         </header>
         <dl></dl>
       </section>`,
@@ -262,8 +263,8 @@ export class Forecast {
         row.className = 'w-daily-row'
         row.dataset.period = d.date
         row.title = weekdayFromDate(d.date).full + ', ' + wmo(d.code).long
-        const label = d.date === date ? 'Сегодня' : weekdayFromDate(d.date).short
-        row.setAttribute('aria-label', `${row.title}, ${fmtDateShort(d.date)}, от ${fmtTempUnit(d.tMinC)} до ${fmtTempUnit(d.tMaxC)}`)
+        const label = d.date === date ? t('Today', 'Сегодня') : weekdayFromDate(d.date).short
+        row.setAttribute('aria-label', `${row.title}, ${fmtDateShort(d.date)}, ${t('from', 'от')} ${fmtTempUnit(d.tMinC)} ${t('to', 'до')} ${fmtTempUnit(d.tMaxC)}`)
         row.innerHTML = `<span>${label}</span><small>${fmtDateShort(d.date)}</small>
           ${weatherGlyph(d.code, true)}<span>${Math.round(d.tMinC)}°</span>
           <i><b style="left:${(d.tMinC - low) * scale}%;width:${4 + (d.tMaxC - d.tMinC) * scale}%"></b></i>
@@ -271,7 +272,7 @@ export class Forecast {
         return row
       }),
     )
-    if (!this.days.length) this.daysEl.textContent = 'Источник не передал прогноз по дням'
+    if (!this.days.length) this.daysEl.textContent = t('No daily forecast available', 'Источник не передал прогноз по дням')
     if (this.weekly) {
       this.indicateSelection()
       if (focused) this.periodButtons().find((button) => button.dataset.period === focused)?.focus()
@@ -296,7 +297,7 @@ export class Forecast {
     if (this.last !== snapshot || this.today !== date) {
       this.days = snapshot.daily.filter((d) => d.date >= date).slice(0, 7)
       this.renderDays(date)
-      this.dailyTab.textContent = snapshot.daily.length >= 7 ? 'На неделю' : 'По дням'
+      this.dailyTab.textContent = snapshot.daily.length >= 7 ? t('Weekly', 'На неделю') : t('Daily', 'По дням')
     }
     this.minute = minute
     this.today = date

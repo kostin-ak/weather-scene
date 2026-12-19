@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { version } from '../package.json'
 import { launchUpdate, installedBuild } from './platform/update.ts'
 
@@ -31,7 +32,8 @@ export function parseRelease(data: unknown) {
       && typeof a.digest === 'string' && /^sha256:[a-f0-9]{64}$/i.test(a.digest))) {
     throw new Error('Invalid release')
   }
-  const notes = typeof body === 'string' ? body.split('**Full Changelog**')[0]
+  const notes = typeof body === 'string' ? t(body.split('<!-- ru -->')[0], body.split('<!-- ru -->')[1] ?? body).split('**Full Changelog**')[0]
+    .replace(/^\*\*English\*\* \| .*$/m, '').replace(/^## Русский$/m, '')
     .replace(/^#{1,6}\s+/gm, '').replace(/^[-*] /gm, '• ').replace(/\*\*/g, '')
     .trim().slice(0, 3000) : ''
   return { latest: tag_name.slice(1), notes }
@@ -109,7 +111,7 @@ export class UpdateService {
       this.accept(parseRelease(release))
       write(cacheKey, JSON.stringify({ at: this.lastAttempt, release }))
     } catch {
-      this.emit({ status: 'error', error: 'Не удалось проверить GitHub. Повторите позже.' })
+      this.emit({ status: 'error', error: t('Could not reach GitHub. Try again later.', 'Не удалось проверить GitHub. Повторите позже.') })
     } finally { this.schedule() }
   }
 
@@ -117,7 +119,7 @@ export class UpdateService {
     const { latest, status, canInstall } = this.state
     if (!latest || !canInstall || status !== 'available') return
     this.emit({ status: 'installing' })
-    const failed = () => this.emit({ status: 'error', error: 'Обновление не завершено. Проверьте версию ещё раз.' })
+    const failed = () => this.emit({ status: 'error', error: t('Update incomplete. Check for updates again.', 'Обновление не завершено. Проверьте версию ещё раз.') })
     try {
       await launchUpdate(latest)
       // A successful update closes this WebView when Rainmeter restarts.

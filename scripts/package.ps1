@@ -38,9 +38,13 @@ Copy-Item skin/@Resources/extension-files.lua $res
 Copy-Item skin/@Resources/dist/index.html "$res\dist"
 Copy-Item skin/@Resources/dist/assets/*.js,skin/@Resources/dist/assets/*.css "$res\dist\assets"
 $ini = Get-Content skin/WeatherScene.ini -Raw -Encoding UTF8
+$settings = Get-Content skin/@Resources/config/settings.inc.example -Encoding UTF8 -Raw
 if (!$ini.Contains("Version=$version") -or !$ini.Contains('VisibilityMeasure=Calc')) { throw 'Check skin version and visibility defaults' }
+if ($settings -cnotmatch '(?m)^Language=en\r?$' -or $ini -cnotmatch '(?m)^Language=en\r?$' -or !$ini.Contains('Language=#Language#')) {
+    throw 'Expected English defaults and a language setting for WebView2'
+}
 $ini.Replace('VisibilityMeasure=Calc','VisibilityMeasure=Plugin').Replace('UpdateHelper=0','UpdateHelper=1') | Set-Content "$stage\Skin\WeatherScene.ini" -Encoding Unicode -NoNewline
-Get-Content skin/@Resources/config/settings.inc.example -Encoding UTF8 -Raw | Set-Content "$res\config\settings.inc" -Encoding Unicode -NoNewline
+$settings | Set-Content "$res\config\settings.inc" -Encoding Unicode -NoNewline
 @"
 using System.Reflection;
 [assembly: AssemblyVersion("$version.0")]
